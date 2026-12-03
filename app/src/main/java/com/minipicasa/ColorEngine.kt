@@ -33,6 +33,8 @@ fun applyColor(
         val cx = (width - 1) / 2f
         val cy = (height - 1) / 2f
         val maxD = sqrt(cx * cx + cy * cy).let { if (it == 0f) 1f else it }
+        // Curvas RGB (Alpha 4): tablas de 256 valores; null si son neutras (sin coste).
+        val curves = recipe.curves.luts()
 
         for (y in 0 until height) {
             cancellationCheck?.invoke()
@@ -55,6 +57,11 @@ fun applyColor(
                     nr = (nr + 38f * w).coerceIn(0f, 255f)
                     ng = (ng + 7f * w).coerceIn(0f, 255f)
                     nb = (nb - 30f * w).coerceIn(0f, 255f)
+                }
+                if (curves != null) {
+                    nr = curves.red[(nr + 0.5f).toInt().coerceIn(0, 255)].toFloat()
+                    ng = curves.green[(ng + 0.5f).toInt().coerceIn(0, 255)].toFloat()
+                    nb = curves.blue[(nb + 0.5f).toInt().coerceIn(0, 255)].toFloat()
                 }
                 // Apply warmth before monochrome conversion so B/N always stays neutral.
                 when (effect) {
