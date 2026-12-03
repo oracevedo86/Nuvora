@@ -165,7 +165,7 @@ fun applyColor(
                 var nb = (m[10] * r + m[11] * g + m[12] * b + m[14]).coerceIn(0f, 255f)
                 if (recipe.warmth != 0f) {
                     val w = recipe.warmth / 100f
-                    nr = (nr + 38f * w).coerceIn(0f, 255f)
+                    nr = (nr + 39f * w).coerceIn(0f, 255f)
                     ng = (ng + 7f * w).coerceIn(0f, 255f)
                     nb = (nb - 30f * w).coerceIn(0f, 255f)
                 }
