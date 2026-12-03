@@ -146,4 +146,13 @@
     <string name="export_error_storage_permission">To save copies on Android 8 and 9, Nuvora needs storage permission</string>
     <string name="export_cancelled">Export cancelled</string>
     <string name="export_error_storage_unavailable">Android has not yet given Nuvora access to storage. Close and reopen the app, then try again.</string>
+    <string name="studio_curves">Curves</string>
+    <string name="curves_master">RGB</string>
+    <string name="curves_red">Red</string>
+    <string name="curves_green">Green</string>
+    <string name="curves_blue">Blue</string>
+    <string name="curves_reset_channel">Reset channel</string>
+    <string name="curves_reset_all">Reset curves</string>
+    <string name="curves_hint">Tap to add a point, drag it to move it and double-tap it to remove it.</string>
+    <string name="curves_graph_description">%1$s channel curve</string>
 </resources>

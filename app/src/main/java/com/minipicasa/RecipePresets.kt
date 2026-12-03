@@ -27,3 +27,16 @@ object RecipePresets {
         RecipePresetSpec("🍽️", R.string.recipe_food, R.string.recipe_food_desc, Recipe(brightness = 6f, contrast = 1.08f, saturation = 1.18f, warmth = 14f, shadows = 10f))
     )
 }
+
+/** Ajustes manuales que se conservan al aplicar un preset o el retoque automático: geometría y curvas. */
+fun Recipe.preservedAdvanced(): Recipe =
+    Recipe(turns = turns, cropL = cropL, cropT = cropT, cropR = cropR, cropB = cropB, flipHorizontal = flipHorizontal, curves = curves)
+
+/** Este preset aplicado sobre [current]: sus ajustes de luz, color y efectos; la geometría y las curvas de [current]. */
+fun Recipe.asPresetFor(current: Recipe): Recipe = copy(
+    turns = current.turns, cropL = current.cropL, cropT = current.cropT, cropR = current.cropR, cropB = current.cropB,
+    flipHorizontal = current.flipHorizontal, curves = current.curves
+)
+
+/** Resultado del retoque automático sobre [current]: conserva geometría, efecto, viñeta y curvas. */
+fun Recipe.asAutoEnhanceFor(current: Recipe): Recipe = asPresetFor(current).copy(effect = current.effect, vignette = current.vignette)

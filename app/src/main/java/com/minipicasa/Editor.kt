@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -176,24 +177,8 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
         if (!histogramVisible) { histogram = null; return@LaunchedEffect }
         if (gestureActive) return@LaunchedEffect // se actualiza al soltar el slider
         val image = histogramSource ?: return@LaunchedEffect
-        histogram = withContext(Dispatchers.Default) {
-            val bitmap = image.asAndroidBitmap()
-            val bins = Array(3) { IntArray(256) }
-            val row = IntArray(bitmap.width)
-            val job = coroutineContext[Job]
-            for (y in 0 until bitmap.height step 2) {
-                job?.ensureActive()
-                bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
-                for (x in 0 until bitmap.width step 2) {
-                    val p = row[x]
-                    if ((p ushr 24) == 0) continue
-                    bins[0][(p ushr 16) and 255]++
-                    bins[1][(p ushr 8) and 255]++
-                    bins[2][p and 255]++
-                }
-            }
-            bins
-        }
+        val job = coroutineContext[Job]
+        histogram = withContext(Dispatchers.Default) { computeHistogram(image.asAndroidBitmap()) { job?.ensureActive() } }
     }
     var exportDialog by remember { mutableStateOf(false) }
     // La exportación no depende de esta pantalla: si se cierra el editor, termina igual.
@@ -224,8 +209,17 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
         categoryReady = true
     }
     val categoryAlpha by animateFloatAsState(if (categoryReady) 1f else 0.65f, animationSpec = tween(if (categoryReady) 180 else 0), label = "categoryFade")
-    val categories = listOf(R.string.studio_light, R.string.studio_color, R.string.menu_effects, R.string.menu_recipes)
-    val categoryIcons = listOf(Icons.Rounded.WbSunny, Icons.Rounded.Palette, Icons.Rounded.AutoAwesome, Icons.Rounded.Collections)
+    val categories = listOf(R.string.studio_light, R.string.studio_color, R.string.studio_curves, R.string.menu_effects, R.string.menu_recipes)
+    val categoryIcons = listOf(Icons.Rounded.WbSunny, Icons.Rounded.Palette, Icons.Rounded.ShowChart, Icons.Rounded.AutoAwesome, Icons.Rounded.Collections)
+    val curvesTab = 2
+    // Histograma para el editor de curvas: de la previsualización, no durante un gesto.
+    var curvesHistogram by remember { mutableStateOf<Array<IntArray>?>(null) }
+    LaunchedEffect(tab == curvesTab, preview, gestureActive) {
+        if (tab != curvesTab || gestureActive) return@LaunchedEffect
+        val image = preview ?: return@LaunchedEffect
+        val job = coroutineContext[Job]
+        curvesHistogram = withContext(Dispatchers.Default) { computeHistogram(image.asAndroidBitmap()) { job?.ensureActive() } }
+    }
     if (exportDialog) {
         AlertDialog(
             onDismissRequest = { exportDialog = false },
@@ -314,7 +308,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                         Text(stringResource(categories[tab]), modifier = Modifier.weight(1f), color = colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         IconButton(onClick = {
                             original?.let {
-                                commitRecipe(autoRecipe(it).copy(turns = recipe.turns, cropL = recipe.cropL, cropT = recipe.cropT, cropR = recipe.cropR, cropB = recipe.cropB, flipHorizontal = recipe.flipHorizontal, effect = recipe.effect, vignette = recipe.vignette))
+                                commitRecipe(autoRecipe(it).asAutoEnhanceFor(recipe))
                             }
                             recipePreview = null
                         }) { Icon(Icons.Rounded.AutoFixHigh, stringResource(R.string.one_tap_enhance), tint = colors.primary) }
@@ -333,7 +327,16 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 SliderRow(stringResource(R.string.temperature), recipe.warmth, -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(warmth = it)); comparing = false }
                                 SliderRow(stringResource(R.string.saturation), ((recipe.saturation - 1f) * 100f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(saturation = 1f + it / 100f)); comparing = false }
                             }
-                            2 -> {
+                            curvesTab -> {
+                                CurvesPanel(
+                                    curves = recipe.curves,
+                                    histogram = curvesHistogram,
+                                    onAdjust = { adjust(recipe.copy(curves = it)); comparing = false },
+                                    onFinished = { finishAdjustment() },
+                                    onCommit = { commitRecipe(recipe.copy(curves = it)); comparing = false }
+                                )
+                            }
+                            3 -> {
                                 Text(stringResource(R.string.color_effect), color = colors.onSurface)
                                 val currentEffectBase = recipe.copy(effect = 0)
                                 // Las miniaturas no se regeneran en cada paso del slider de viñeta, sólo al soltarlo.
@@ -375,11 +378,12 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 }
                                 SliderRow(stringResource(R.string.vignette), recipe.vignette, 0f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(vignette = it)); comparing = false }
                             }
-                            3 -> {
+                            4 -> {
                         val presets = RecipePresets.all.map {
                             RecipePreset(it.icon, stringResource(it.title), stringResource(it.description), it.recipe)
                         }
-                        val geometry = Recipe(turns = recipe.turns, cropL = recipe.cropL, cropT = recipe.cropT, cropR = recipe.cropR, cropB = recipe.cropB, flipHorizontal = recipe.flipHorizontal)
+                        // Geometría y curvas actuales: se conservan al aplicar un preset.
+                        val geometry = recipe.preservedAdvanced()
                         val thumbnails = remember(original, geometry) { mutableStateMapOf<Int, ImageBitmap>() }
                         LaunchedEffect(original, geometry) {
                             val source = original ?: return@LaunchedEffect
@@ -389,7 +393,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 Bitmap.createScaledBitmap(source, (source.width * scale).roundToInt().coerceAtLeast(1), (source.height * scale).roundToInt().coerceAtLeast(1), true)
                             }
                             presets.forEachIndexed { index, item ->
-                                val preset = item.component4().copy(turns = geometry.turns, cropL = geometry.cropL, cropT = geometry.cropT, cropR = geometry.cropR, cropB = geometry.cropB, flipHorizontal = geometry.flipHorizontal)
+                                val preset = item.component4().asPresetFor(geometry)
                                 val thumb = withContext(Dispatchers.Default) {
                                     applyRecipe(small, preset, cancellationCheck = { job?.ensureActive() }).asImageBitmap()
                                 }
@@ -404,7 +408,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                     val selected = recipePreviewName == title && recipePreview != null
                                     Surface(
                                         modifier = Modifier.weight(1f).clickable {
-                                            recipePreview = preset.copy(turns = geometry.turns, cropL = geometry.cropL, cropT = geometry.cropT, cropR = geometry.cropR, cropB = geometry.cropB, flipHorizontal = geometry.flipHorizontal)
+                                            recipePreview = preset.asPresetFor(geometry)
                                             recipePreviewName = title
                                             comparing = false
                                         },
