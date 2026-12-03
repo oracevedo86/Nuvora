@@ -112,12 +112,16 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(session, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) session.flush()
+            if (event == Lifecycle.Event.ON_STOP) {
+                session.flush()
+                flushRecipesNow(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             session.flush()
+            flushRecipesNow(context)
         }
     }
     var jpegQuality by remember(uri) { mutableFloatStateOf(95f) }

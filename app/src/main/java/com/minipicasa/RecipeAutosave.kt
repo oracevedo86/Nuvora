@@ -4,8 +4,6 @@ package com.minipicasa
 
 import android.content.Context
 import android.net.Uri
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,17 +39,21 @@ class RecipeAutosave(private val write: (Recipe) -> Unit) {
 // Acceso a recetas fuera del hilo principal. Un solo hilo (Background.storage) mantiene el orden:
 // una lectura posterior a una escritura siempre ve lo escrito.
 
+// Las lecturas ven primero lo que está en la cola de escritura (RecipeWriter).
+
 suspend fun loadRecipeInBackground(context: Context, uri: Uri): Recipe {
     val app = context.applicationContext
-    return withContext(Background.storage) { RecipeStore(app).load(uri) }
+    return withContext(Background.storage) { RecipeWriter.pending(uri) ?: RecipeStore(app).load(uri) }
 }
 
 suspend fun hasRecipeInBackground(context: Context, uri: Uri): Boolean {
     val app = context.applicationContext
-    return withContext(Background.storage) { RecipeStore(app).has(uri) }
+    return withContext(Background.storage) {
+        RecipeWriter.pending(uri)?.let { it != Recipe() } ?: RecipeStore(app).has(uri)
+    }
 }
 
-fun saveRecipeInBackground(context: Context, uri: Uri, recipe: Recipe): Job {
-    val app = context.applicationContext
-    return Background.scope.launch(Background.storage) { RecipeStore(app).save(uri, recipe) }
-}
+fun saveRecipeInBackground(context: Context, uri: Uri, recipe: Recipe) = RecipeWriter.enqueue(context, uri, recipe)
+
+/** Escribe ya lo pendiente (al cerrar el editor o pasar a segundo plano). */
+fun flushRecipesNow(context: Context) = RecipeWriter.flushNow(context)
