@@ -98,47 +98,26 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     val context = LocalContext.current
     var original by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
-    // La receta guardada se carga fuera del hilo principal; hasta entonces no se aceptan cambios.
-    var recipe by remember(uri, initialRecipe) { mutableStateOf(initialRecipe ?: Recipe()) }
-    var recipeLoaded by remember(uri, initialRecipe) { mutableStateOf(initialRecipe != null) }
-    val autosave = remember(uri, initialRecipe) {
-        RecipeAutosave { saveRecipeInBackground(context, uri, it) }.also { a -> initialRecipe?.let { a.loaded(it) } }
+    // Estado de la sesión (receta, deshacer/rehacer, gestos y guardado): EditorSession.kt.
+    val session = remember(uri, initialRecipe) {
+        EditorSession(initialRecipe, RecipeAutosave { saveRecipeInBackground(context, uri, it) })
     }
-    val undoStack = remember(uri, initialRecipe) { mutableStateListOf<Recipe>() }
-    val redoStack = remember(uri, initialRecipe) { mutableStateListOf<Recipe>() }
-    var gestureStart by remember(uri, initialRecipe) { mutableStateOf<Recipe?>(null) }
-    fun pushUndo(previous: Recipe) {
-        undoStack.add(previous)
-        if (undoStack.size > 50) undoStack.removeAt(0)
-        redoStack.clear()
-    }
-    fun finishAdjustment() {
-        gestureStart?.let { if (it != recipe) pushUndo(it) }
-        gestureStart = null
-    }
-    fun adjust(next: Recipe) {
-        if (!recipeLoaded || next == recipe) return
-        if (gestureStart == null) gestureStart = recipe
-        recipe = next
-    }
-    fun commitRecipe(next: Recipe) {
-        if (!recipeLoaded) return
-        finishAdjustment()
-        if (next != recipe) { pushUndo(recipe); recipe = next }
-    }
+    val recipe by session::recipe
+    fun finishAdjustment() = session.finishAdjustment()
+    fun adjust(next: Recipe) = session.adjust(next)
+    fun commitRecipe(next: Recipe) = session.commit(next)
     // Se guarda al terminar cada gesto o cambio puntual, no en cada paso del slider.
-    LaunchedEffect(recipe, gestureStart, recipeLoaded) { autosave.onChange(recipe, gestureStart != null) }
+    LaunchedEffect(session.recipe, session.gestureStart, session.loaded) { session.persistIfIdle() }
     // Al salir del editor o pasar a segundo plano se guarda lo pendiente, incluso a mitad de un gesto.
-    val latestRecipe by rememberUpdatedState(recipe)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(autosave, lifecycleOwner) {
+    DisposableEffect(session, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) autosave.flush(latestRecipe)
+            if (event == Lifecycle.Event.ON_STOP) session.flush()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            autosave.flush(latestRecipe)
+            session.flush()
         }
     }
     var jpegQuality by remember(uri) { mutableFloatStateOf(95f) }
@@ -150,12 +129,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
 
     LaunchedEffect(uri) {
         try {
-            if (!recipeLoaded) {
-                val stored = loadRecipeInBackground(context, uri)
-                recipe = stored
-                autosave.loaded(stored)
-                recipeLoaded = true
-            }
+            if (!session.loaded) session.onLoaded(loadRecipeInBackground(context, uri))
             original = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 900) }
                 ?: throw ExportException(ExportError.UNSUPPORTED_FORMAT, "$uri")
         } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -258,22 +232,17 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.close_editor), tint = colors.onBackground) }
             Text(stringResource(R.string.studio_title), modifier = Modifier.weight(1f), color = colors.onBackground, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = {
-                finishAdjustment()
-                if (undoStack.isNotEmpty()) {
-                    redoStack.add(recipe)
-                    recipe = undoStack.removeAt(undoStack.lastIndex)
+                if (session.undo()) {
                     recipePreview = null; recipePreviewName = null; comparing = false
                 }
-            }, enabled = undoStack.isNotEmpty() || gestureStart != null) {
+            }, enabled = session.canUndo) {
                 Icon(Icons.Rounded.Undo, stringResource(R.string.studio_undo))
             }
             IconButton(onClick = {
-                if (redoStack.isNotEmpty()) {
-                    undoStack.add(recipe)
-                    recipe = redoStack.removeAt(redoStack.lastIndex)
+                if (session.redo()) {
                     recipePreview = null; recipePreviewName = null; comparing = false
                 }
-            }, enabled = redoStack.isNotEmpty() && gestureStart == null) {
+            }, enabled = session.canRedo) {
                 Icon(Icons.Rounded.Redo, stringResource(R.string.studio_redo))
             }
             Button(onClick = { exportDialog = true }, enabled = !saving && original != null && recipePreview == null) {
