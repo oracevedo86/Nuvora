@@ -3,6 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Android simulado que usa Robolectric. Se resuelve con Gradle (caché y reintentos)
+// en lugar de dejar que Robolectric lo descargue durante las pruebas, y las pruebas
+// se ejecutan en modo offline: así son reproducibles y no dependen de Maven Central
+// en mitad de la ejecución. La versión corresponde a Robolectric 4.13 + SDK 34.
+val robolectricRuntime: Configuration by configurations.creating
+dependencies {
+    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i6")
+}
+val copyRobolectricRuntime by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+
 android {
     namespace = "com.minipicasa"
     compileSdk = 34
@@ -72,6 +85,12 @@ android {
                 test.systemProperty(
                     "nuvora.goldenDiff",
                     layout.buildDirectory.dir("golden-diff").get().asFile.absolutePath
+                )
+                test.dependsOn(copyRobolectricRuntime)
+                test.systemProperty("robolectric.offline", "true")
+                test.systemProperty(
+                    "robolectric.dependency.dir",
+                    layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath
                 )
                 test.maxHeapSize = "2g"
                 test.testLogging {
