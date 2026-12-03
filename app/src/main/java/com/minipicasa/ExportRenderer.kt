@@ -150,7 +150,11 @@ class UriExportSource private constructor(
         val decoder = if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(input)
         else BitmapRegionDecoder.newInstance(input, false)
         try {
-            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            // Mutable para aplicar el color sobre la misma región sin otra copia completa.
+            val options = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inMutable = true
+            }
             decoder?.decodeRegion(Rect(rect.left, rect.top, rect.right, rect.bottom), options)
         } finally {
             decoder?.recycle()

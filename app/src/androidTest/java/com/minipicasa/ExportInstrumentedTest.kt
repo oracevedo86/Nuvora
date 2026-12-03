@@ -138,6 +138,29 @@ class ExportInstrumentedTest {
     // ---- Pruebas ----
 
     @Test
+    fun diagnosticoAlmacenamiento() {
+        val dir = Exporter.legacyDirectory()
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        var created = dir.isDirectory || dir.mkdirs()
+        var waited = 0
+        while (!created && waited < 5000) { Thread.sleep(250); waited += 250; created = dir.isDirectory || dir.mkdirs() }
+        Log.i(
+            "NuvoraMemory",
+            "API ${Build.VERSION.SDK_INT} diagnóstico: permiso=${granted == 0} estado=${android.os.Environment.getExternalStorageState()} " +
+                "dir=$dir creado=$created tras ${waited} ms parentWritable=${dir.parentFile?.canWrite()}"
+        )
+    }
+
+    @Test
+    fun regionDecodificadaEsMutable() {
+        val file = makeJpeg("nuvora-mutable.jpg", 1600, 1200, 1)
+        val source = UriExportSource.open(context, Uri.fromFile(file))
+        val region = source.decodeRegion(PixelRect(0, 0, 800, 600))
+        Log.i("NuvoraMemory", "API ${Build.VERSION.SDK_INT} región mutable=${region.isMutable} config=${region.config}")
+        region.recycle()
+    }
+
+    @Test
     fun foto48MP_memoriaAntesYDespues() {
         // 8000 × 6000 guardada con EXIF 6 (se ve 6000 × 8000), giro + espejo + recorte.
         val file = makeJpeg("nuvora-48mp.jpg", 8000, 6000, 6)
