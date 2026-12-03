@@ -8,9 +8,9 @@ import com.minipicasa.Recipe
 object RecipeFixtures {
 
     /**
-     * Copia literal de los presets definidos en Editor.kt (alpha 3.9, líneas 620–626).
-     * Hoy viven dentro de un @Composable y no se pueden referenciar desde las pruebas.
-     * Cuando la entrega 5 los mueva al modelo, esta copia se sustituirá por la lista real.
+     * Copia literal de los presets de alpha 3.9. Desde la entrega 5 viven en RecipePresets;
+     * RecipePresetsTest comprueba que ambos coinciden. Se mantiene la copia porque sus nombres
+     * dan nombre a las imágenes de referencia.
      */
     val presets: Map<String, Recipe> = linkedMapOf(
         "preset_luz_calida" to Recipe(brightness = 5f, contrast = 1.04f, saturation = 1.08f, warmth = 28f, shadows = 12f),

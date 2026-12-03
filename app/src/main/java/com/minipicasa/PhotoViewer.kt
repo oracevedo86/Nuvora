@@ -141,23 +141,6 @@ fun Pill(text: String, modifier: Modifier) {
 }
 
 @Composable
-fun DangerIconButton(iconText: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFFB3261E),
-            contentColor = Color.White
-        ),
-        contentPadding = PaddingValues(horizontal = 4.dp)
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(iconText, fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-@Composable
 private fun ViewerAction(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,

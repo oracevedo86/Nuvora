@@ -86,97 +86,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable
-fun SmallButton(
-    text: String,
-    modifier: Modifier,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 4.dp)
-    ) { Text(text, fontSize = 12.sp, maxLines = 1) }
-}
-
-
-@Composable
-fun SmallIconButton(
-    text: String,
-    icon: ImageVector,
-    modifier: Modifier,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(text, fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-@Composable
-fun TabButton(
-    text: String,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        contentPadding = PaddingValues(horizontal = 4.dp)
-    ) { Text(text, fontSize = 12.sp, maxLines = 1) }
-}
-
 private data class RecipePreset(
     val icon: String,
     val title: String,
     val description: String,
     val recipe: Recipe
 )
-
-@Composable
-private fun RecipePresetRow(
-    icon: String,
-    title: String,
-    description: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-    ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(icon, fontSize = 25.sp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.apply_recipe), tint = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
 
 @Composable
 fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initialRecipe: Recipe? = null) {
@@ -468,15 +383,9 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 SliderRow(stringResource(R.string.vignette), recipe.vignette, 0f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(vignette = it)); comparing = false }
                             }
                             3 -> {
-                        val presets = listOf(
-                            RecipePreset("☀️", stringResource(R.string.recipe_warm_light), stringResource(R.string.recipe_warm_light_desc), Recipe(brightness = 5f, contrast = 1.04f, saturation = 1.08f, warmth = 28f, shadows = 12f)),
-                            RecipePreset("🎨", stringResource(R.string.recipe_vivid), stringResource(R.string.recipe_vivid_desc), Recipe(brightness = 3f, contrast = 1.10f, saturation = 1.32f, shadows = 8f)),
-                            RecipePreset("🖤", stringResource(R.string.recipe_black_white), stringResource(R.string.recipe_black_white_desc), Recipe(brightness = 3f, contrast = 1.12f, shadows = 10f, effect = 2, vignette = 8f)),
-                            RecipePreset("✨", stringResource(R.string.recipe_soft_portrait), stringResource(R.string.recipe_soft_portrait_desc), Recipe(brightness = 5f, contrast = 0.96f, saturation = 0.94f, warmth = 5f, shadows = 18f, vignette = 3f)),
-                            RecipePreset("📷", stringResource(R.string.recipe_analog), stringResource(R.string.recipe_analog_desc), Recipe(brightness = 4f, contrast = 0.92f, saturation = 0.82f, warmth = 12f, shadows = 8f, vignette = 12f)),
-                            RecipePreset("🎬", stringResource(R.string.recipe_cinematic), stringResource(R.string.recipe_cinematic_desc), Recipe(brightness = -2f, contrast = 1.18f, saturation = 1.08f, warmth = 9f, shadows = 5f, vignette = 18f)),
-                            RecipePreset("🍽️", stringResource(R.string.recipe_food), stringResource(R.string.recipe_food_desc), Recipe(brightness = 6f, contrast = 1.08f, saturation = 1.18f, warmth = 14f, shadows = 10f))
-                        )
+                        val presets = RecipePresets.all.map {
+                            RecipePreset(it.icon, stringResource(it.title), stringResource(it.description), it.recipe)
+                        }
                         val geometry = Recipe(turns = recipe.turns, cropL = recipe.cropL, cropT = recipe.cropT, cropR = recipe.cropR, cropB = recipe.cropB, flipHorizontal = recipe.flipHorizontal)
                         val thumbnails = remember(original, geometry) { mutableStateMapOf<Int, ImageBitmap>() }
                         LaunchedEffect(original, geometry) {
@@ -578,71 +487,5 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SliderRow(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onFinished: (() -> Unit)? = null,
-    onChange: (Float) -> Unit
-) {
-    val neutralValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
-    val haptic = LocalHapticFeedback.current
-    val latestChange by rememberUpdatedState(onChange)
-    val latestFinished by rememberUpdatedState(onFinished)
-    var lastValue by remember(value) { mutableStateOf(value) }
-    val displayValue = if (range.start % 1f == 0f && range.endInclusive % 1f == 0f) {
-        value.roundToInt().toString()
-    } else {
-        String.format(java.util.Locale.getDefault(), "%.2f", value)
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-            Text(displayValue, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp,
-                modifier = Modifier.pointerInput(neutralValue) {
-                    detectTapGestures(onDoubleTap = {
-                        latestChange(neutralValue)
-                        latestFinished?.invoke()
-                    })
-                })
-        }
-        val accent = MaterialTheme.colorScheme.primary
-        val trackColor = MaterialTheme.colorScheme.surfaceVariant
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = { next ->
-                val adjusted = if (range.start < 0f && range.endInclusive > 0f && kotlin.math.abs(next) <= 1f) 0f else next
-                if (range.start < 0f && range.endInclusive > 0f && adjusted == 0f && lastValue != 0f) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                lastValue = adjusted
-                onChange(adjusted)
-            },
-            onValueChangeFinished = onFinished,
-            valueRange = range,
-            modifier = Modifier.fillMaxWidth(),
-            thumb = {
-                Box(Modifier.size(16.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
-            },
-            track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                    val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
-                    val neutral = if (range.start < 0f && range.endInclusive > 0f) (-range.start / (range.endInclusive - range.start)) else 0f
-                    val y = size.height / 2f
-                    drawLine(trackColor, Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
-                    drawLine(accent, Offset(size.width * neutral, y), Offset(size.width * fraction, y), 3.dp.toPx(), StrokeCap.Round)
-                    if (neutral > 0f) drawCircle(accent.copy(alpha = 0.65f), 2.dp.toPx(), Offset(size.width * neutral, y))
-                }
-            }
-        )
     }
 }
