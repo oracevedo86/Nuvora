@@ -97,6 +97,9 @@ private data class RecipePreset(
 fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initialRecipe: Recipe? = null) {
     val context = LocalContext.current
     var original by remember { mutableStateOf<Bitmap?>(null) }
+    // Versión reducida para procesar mientras se arrastra un slider (null si no hace falta).
+    var draft by remember { mutableStateOf<Bitmap?>(null) }
+    val previewSide = rememberEditorPreviewSide()
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     // Estado de la sesión (receta, deshacer/rehacer, gestos y guardado): EditorSession.kt.
     val session = remember(uri, initialRecipe) {
@@ -134,8 +137,15 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     LaunchedEffect(uri) {
         try {
             if (!session.loaded) session.onLoaded(loadRecipeInBackground(context, uri))
-            original = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 900) }
+            val loaded = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, previewSide) }
                 ?: throw ExportException(ExportError.UNSUPPORTED_FORMAT, "$uri")
+            draft = PreviewResolution.draftLongSide(maxOf(loaded.width, loaded.height))?.let { side ->
+                withContext(Dispatchers.Default) {
+                    val scale = side.toFloat() / maxOf(loaded.width, loaded.height)
+                    Bitmap.createScaledBitmap(loaded, (loaded.width * scale).roundToInt().coerceAtLeast(1), (loaded.height * scale).roundToInt().coerceAtLeast(1), true)
+                }
+            }
+            original = loaded
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
         } catch (error: Exception) {
@@ -143,8 +153,11 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
             onClose()
         }
     }
-    LaunchedEffect(original, recipe, recipePreview) {
-        val src = original ?: return@LaunchedEffect
+    val gestureActive = session.gestureActive
+    // Durante un gesto se procesa la versión reducida; al soltar, la completa.
+    LaunchedEffect(original, draft, recipe, recipePreview, gestureActive) {
+        val full = original ?: return@LaunchedEffect
+        val src = if (gestureActive) draft ?: full else full
         val activeRecipe = recipePreview ?: recipe
         val previewJob = coroutineContext[Job]
         preview = withContext(Dispatchers.Default) {
@@ -154,10 +167,14 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     }
 
     var histogramVisible by remember { mutableStateOf(false) }
-    val histogramSource = if (comparing) original?.asImageBitmap() else preview
+    // Un solo ImageBitmap por bitmap original: antes se creaba uno nuevo en cada recomposición
+    // y el histograma se recalculaba sin necesidad mientras se comparaba con el original.
+    val originalImage = remember(original) { original?.asImageBitmap() }
+    val histogramSource = if (comparing) originalImage else preview
     var histogram by remember { mutableStateOf<Array<IntArray>?>(null) }
-    LaunchedEffect(histogramVisible, histogramSource) {
+    LaunchedEffect(histogramVisible, histogramSource, gestureActive) {
         if (!histogramVisible) { histogram = null; return@LaunchedEffect }
+        if (gestureActive) return@LaunchedEffect // se actualiza al soltar el slider
         val image = histogramSource ?: return@LaunchedEffect
         histogram = withContext(Dispatchers.Default) {
             val bitmap = image.asAndroidBitmap()
@@ -259,7 +276,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
             val photoWeight = if (maxHeight < 600.dp) 0.43f else 0.52f
             val photoPane: @Composable (Modifier) -> Unit = { m ->
                 Box(m.background(Color(0xFF101013))) {
-                    (if (comparing) original?.asImageBitmap() else preview)?.let {
+                    (if (comparing) originalImage else preview)?.let {
                         Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     }
                     Column(Modifier.align(Alignment.TopStart).padding(8.dp)) {
@@ -318,7 +335,10 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                             }
                             2 -> {
                                 Text(stringResource(R.string.color_effect), color = colors.onSurface)
-                                val effectBase = recipe.copy(effect = 0)
+                                val currentEffectBase = recipe.copy(effect = 0)
+                                // Las miniaturas no se regeneran en cada paso del slider de viñeta, sólo al soltarlo.
+                                var effectBase by remember { mutableStateOf(currentEffectBase) }
+                                LaunchedEffect(currentEffectBase, gestureActive) { if (!gestureActive) effectBase = currentEffectBase }
                                 val effectThumbs = remember(original, effectBase) { mutableStateMapOf<Int, ImageBitmap>() }
                                 LaunchedEffect(original, effectBase) {
                                     val source = original ?: return@LaunchedEffect

@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 // ---------- Compartir ----------
 
@@ -189,7 +191,10 @@ private fun PhotoPagerScreen(photos: List<Uri>, start: Uri, onClose: () -> Unit)
     val uri = photos[pagerState.currentPage.coerceIn(0, photos.size - 1)]
     val edited by produceState(false, uri, mode) { value = hasRecipeInBackground(context, uri) }
     val scope = rememberCoroutineScope()
-    val photoDate = remember(uri) { photoDateLabel(context, uri) }
+    // Consultas a MediaStore fuera del hilo principal.
+    val photoDate by produceState<Pair<String, String>?>(null, uri) {
+        value = withContext(Dispatchers.IO) { photoDateLabel(context, uri) }
+    }
 
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -223,7 +228,9 @@ private fun PhotoPagerScreen(photos: List<Uri>, start: Uri, onClose: () -> Unit)
     }
 
     if (showDetails) {
-        val details = remember(uri, showDetails) { readPhotoDetails(context, uri) }
+        val details by produceState<PhotoDetails?>(null, uri, showDetails) {
+            value = withContext(Dispatchers.IO) { readPhotoDetails(context, uri) }
+        }
         AlertDialog(
             onDismissRequest = { showDetails = false },
             title = { Text(stringResource(R.string.photo_details)) },
