@@ -18,7 +18,8 @@ data class Recipe(
     val cropT: Float = 0f,
     val cropR: Float = 1f,
     val cropB: Float = 1f,
-    val flipHorizontal: Boolean = false
+    val flipHorizontal: Boolean = false,
+    val curves: Curves = Curves.Identity  // curvas RGB (Alpha 4); neutras por defecto
 )
 
 fun Recipe.toColorMatrix(): ColorMatrix {

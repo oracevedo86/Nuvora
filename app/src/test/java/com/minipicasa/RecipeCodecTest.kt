@@ -63,13 +63,14 @@ class RecipeCodecTest {
         val base = JSONObject(
             "{\"v\":2,\"name\":\"Atardecer\",\"favorite\":true," +
                 "\"light\":{\"brightness\":5,\"exposure\":0.3}," +
-                "\"curves\":{\"master\":[[0,0],[0.5,0.6],[1,1]]},\"meta\":{\"origin\":\"legacy-13\"}}"
+                "\"grading\":{\"shadows\":[[0,0],[0.5,0.6],[1,1]]},\"meta\":{\"origin\":\"legacy-13\"}}"
         )
         val out = RecipeCodec.encode(Recipe(brightness = 9f), base)
         assertEquals("Atardecer", out.getString("name"))
         assertTrue(out.getBoolean("favorite"))
         assertEquals(0.3, out.getJSONObject("light").getDouble("exposure"), 1e-9)
-        assertEquals(3, out.getJSONObject("curves").getJSONArray("master").length())
+        // Desde la entrega 6 "curves" es una clave conocida; se usa "grading" (futura) como desconocida.
+        assertEquals(3, out.getJSONObject("grading").getJSONArray("shadows").length())
         assertEquals("legacy-13", out.getJSONObject("meta").getString("origin"))
         assertEquals(9f, RecipeCodec.decode(out)!!.recipe.brightness, 0f)
         // Volver a neutro borra el ajuste conocido, pero no lo desconocido.

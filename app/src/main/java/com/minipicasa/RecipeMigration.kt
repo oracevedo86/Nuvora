@@ -75,7 +75,8 @@ fun Recipe.sanitized(): Pair<Recipe, Boolean> {
         vignette = finite(vignette, neutral.vignette),
         turns = turnsOk,
         cropL = l, cropT = t, cropR = r, cropB = b,
-        flipHorizontal = flipHorizontal
+        flipHorizontal = flipHorizontal,
+        curves = curves.sanitizedCurves().also { if (it != curves) changed = true }
     )
     return result to changed
 }
@@ -132,3 +133,10 @@ object LegacyGeometry {
         return recipe.copy(turns = combined.turns, flipHorizontal = combined.flipHorizontal)
     }
 }
+
+private fun Curves.sanitizedCurves(): Curves = Curves(
+    ToneCurve.sanitized(master.points).first,
+    ToneCurve.sanitized(red.points).first,
+    ToneCurve.sanitized(green.points).first,
+    ToneCurve.sanitized(blue.points).first
+)

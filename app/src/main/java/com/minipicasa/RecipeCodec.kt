@@ -16,6 +16,7 @@ import java.math.BigDecimal
  *  "color":{"saturation":1.08,"warmth":28},
  *  "effects":{"effect":1,"vignette":8},
  *  "geometry":{"turns":1,"flipH":true,"crop":[0.1,0.2,0.9,0.8]},
+ *  "curves":{"master":[[0,0],[0.25,0.2],[0.75,0.82],[1,1]],"r":[[0,0.05],[1,1]]},
  *  "meta":{...}}
  * ```
  *
@@ -96,7 +97,29 @@ object RecipeCodec {
             flipHorizontal = flip,
             cropL = crop[0], cropT = crop[1], cropR = crop[2], cropB = crop[3]
         )
-        val (clean, changed) = recipe.sanitized()
+        var curves = Curves.Identity
+        root.optJSONObject("curves")?.let { section ->
+            for (channel in CurveChannel.values()) {
+                if (!section.has(channel.id)) continue
+                val points = section.optJSONArray(channel.id)?.let { array ->
+                    (0 until array.length()).map { i ->
+                        val pair = array.optJSONArray(i)
+                        val x = (pair?.opt(0) as? Number)?.toFloat()
+                        val y = (pair?.opt(1) as? Number)?.toFloat()
+                        if (pair == null || pair.length() != 2 || x == null || y == null) {
+                            invalid = true
+                            null
+                        } else CurvePoint(x, y)
+                    }.filterNotNull()
+                }
+                if (points == null) { invalid = true; continue }
+                val (curve, fixed) = ToneCurve.sanitized(points)
+                if (fixed) invalid = true
+                curves = curves.with(channel, curve)
+            }
+        }
+
+        val (clean, changed) = recipe.copy(curves = curves).sanitized()
         return Decoded(clean, version, invalid || changed)
     }
 
@@ -132,6 +155,17 @@ object RecipeCodec {
                 JSONArray().put(decimal(recipe.cropL)).put(decimal(recipe.cropT))
                     .put(decimal(recipe.cropR)).put(decimal(recipe.cropB))
             )
+        }
+        section(root, "curves") {
+            for (channel in CurveChannel.values()) {
+                val curve = recipe.curves.get(channel)
+                if (curve.isIdentity) remove(channel.id) else put(
+                    channel.id,
+                    JSONArray().apply {
+                        for (p in curve.points) put(JSONArray().put(decimal(p.x)).put(decimal(p.y)))
+                    }
+                )
+            }
         }
         return root
     }
