@@ -1,0 +1,2 @@
+normal=Recipe(brightness=1.625, contrast=1.0625, saturation=1.15, warmth=0.0, shadows=8.89233, effect=0, vignette=0.0, turns=0, cropL=0.0, cropT=0.0, cropR=1.0, cropB=1.0, flipHorizontal=false)
+oscura=Recipe(brightness=46.0, contrast=1.5, saturation=1.15, warmth=0.0, shadows=59.59053, effect=0, vignette=0.0, turns=0, cropL=0.0, cropT=0.0, cropR=1.0, cropB=1.0, flipHorizontal=false)
