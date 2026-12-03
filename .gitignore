@@ -1,0 +1,16 @@
+# Compilación
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Entorno local
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Firma: las claves nunca se versionan (el CI las restaura desde secretos)
+*.jks
+*.keystore
