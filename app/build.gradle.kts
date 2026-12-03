@@ -26,6 +26,7 @@ android {
         targetSdk = 34
         versionCode = 5
         versionName = "2.0-alpha.3.9"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -119,4 +120,10 @@ dependencies {
     // (Bitmap, Matrix, BitmapFactory, ExifInterface) sin emulador.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")
+
+    // Pruebas instrumentadas (emulador o dispositivo): exportación real y memoria.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("junit:junit:4.13.2")
 }
