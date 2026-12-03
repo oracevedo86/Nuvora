@@ -9,6 +9,8 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | --- | --- | --- | --- |
 | Modelo | `Recipe.kt` | `Recipe` y su matriz de color | No¹ |
 | | `RecipePresets.kt` | Los 7 presets del editor | No¹ |
+| | `Curves.kt` | Curvas RGB: interpolación monótona, LUT, edición de puntos | No |
+| | `HelpRegistry.kt` | Temas de ayuda contextual | No¹ |
 | | `GeometryOps.kt` | `Orientation` (8 orientaciones), botones de giro y espejo | No |
 | | `ExportPlanner.kt` | Plan de exportación por regiones y memoria prevista | No |
 | | `PreviewResolution.kt` | Resolución de previsualización según pantalla y memoria | Parcial |
@@ -27,6 +29,8 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | | `ExifMetadata.kt` | Metadatos copiados, sin GPS por defecto | Sí |
 | Estado | `EditorSession.kt` | Receta, deshacer/rehacer, gestos, guardado | No² |
 | Interfaz | `Editor.kt`, `EditorControls.kt` | Pantalla del editor y `SliderRow` | Sí |
+| | `CurvesPanel.kt` | Editor de curvas e histograma compartido | Sí |
+| | `HelpUi.kt` | Botón, ficha e índice de ayuda | Sí |
 | | `CropScreen.kt` | Pantalla de recorte | Sí |
 | | `PhotoViewer.kt`, `PhotoDetails.kt` | Visor y consultas a MediaStore | Sí |
 | | `WallpaperStudio.kt`, `MainActivity.kt`, `Settings.kt`, `Theme.kt` | Resto de pantallas, Graphite y Adaptive | Sí |

@@ -1,6 +1,6 @@
 # Riesgos pendientes de Alpha 4
 
-Actualizado en la entrega 5. Cada riesgo indica cómo se cerraría.
+Actualizado en la entrega 6. Cada riesgo indica cómo se cerraría.
 
 ## Antes de publicar Alpha 4 (bloqueantes)
 
@@ -19,6 +19,10 @@ Actualizado en la entrega 5. Cada riesgo indica cómo se cerraría.
 | Recetas escritas por compilaciones de prueba de la entrega 2 | Se tratarían como recetas de alpha 3.9. Sólo afecta a teléfonos donde se instalaron esas compilaciones. | Ninguno, salvo que se detecte. |
 | Previsualización a mayor resolución | En teléfonos Full HD pasa de 900 a ~1440 px: más nítida, pero cada render final al soltar el slider tarda más (~2,5 veces). Durante el arrastre se usa 720 px. | Medir en el teléfono del usuario; ajustar `PreviewResolution`. |
 | Detalles de la foto | Ahora se consultan en segundo plano: al abrir el diálogo puede verse "No disponible" durante un instante. | Aceptable; revisar si se nota. |
+| Gestos del editor de curvas | Probados en la lógica (edición de puntos, deshacer), no en un teléfono: precisión del dedo sobre puntos cercanos y convivencia con el desplazamiento vertical del panel. | Prueba manual en teléfono y tablet. |
+| Barra inferior del editor con 5 pestañas | En teléfonos estrechos o con texto grande, las etiquetas pueden recortarse. | Revisar en el diseño definitivo. |
+| Textos de ayuda | Redactados como primera versión; pendientes de revisión de contenido didáctico. | Revisión de ChatGPT y del usuario en la etapa de diseño. |
+| Curvas y cuantización | La etapa de curvas redondea cada canal a 0..255 antes de los efectos. Sólo con curvas activas; invisible en la práctica. | Ninguno salvo que se detecte banding. |
 | Rama `alpha4/tmp-prueba-negativa` | El entorno de trabajo no puede borrar ramas. | Borrarla manualmente. |
 | Acciones de GitHub con Node 20 | Avisos de obsolescencia. | Actualizar versiones de acciones cuando haya alternativas estables. |
 | Maven Central (HTTP 429) | Mitigado con reintentos. | Caché compartida entre workflows. |

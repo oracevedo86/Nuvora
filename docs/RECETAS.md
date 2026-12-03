@@ -35,6 +35,8 @@ que ya no aparecen (pueden estar en almacenamiento externo o sin permiso tempora
 - Una receta que vuelve a ser neutra se guarda como `{"v":2, …}` sin ajustes: así la
   heredada no "reaparece".
 - `meta` es de uso interno y no afecta al resultado.
+- `curves` (entrega 6): `{"master":[[x,y],…],"r":…,"g":…,"b":…}`, puntos de 0 a 1, sólo los
+  canales no neutros. Ver `CURVAS_Y_AYUDA.md`.
 
 Nota: en el código actual las recetas no tienen nombre ni favorito. El formato está preparado
 para conservarlos cuando existan.

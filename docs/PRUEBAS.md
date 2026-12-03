@@ -36,6 +36,12 @@ Trabajos del workflow `Tests`:
 | `RecipeWriterTest` | Cola de escritura: vaciado síncrono, lo pendiente visible antes de escribirse, sin mezclas entre fotos, la última escritura gana con concurrencia. |
 | `PreviewResolutionTest` | Resolución de previsualización según pantalla y memoria. Sin Android. |
 | `RecipePresetsTest` | Los presets del editor son exactamente los de alpha 3.9 (los de las referencias). |
+| `CurvesTest` | Curvas: pasa por los puntos, sin sobreoscilaciones (300 curvas aleatorias), monotonía, tablas LUT, composición maestra + canal, saneado y edición de puntos. Sin Android. |
+| `CurvesEngineTest` | Curvas en el motor: cada canal es su tabla, bypass exacto, blanco y negro neutro, exportación igual a previsualización y 5 referencias visuales. |
+| `RecipeCodecCurvesTest` | Curvas en el formato v2: ida y vuelta, neutras omitidas, recetas antiguas, saneado. |
+| `RecipeAdvancedPreservationTest` | Presets y retoque automático conservan geometría y curvas; curvas en deshacer/rehacer. |
+| `HelpRegistryTest` | Ayuda: identificadores estables, textos en español e inglés, ejemplos visuales. |
+| `TranslationsTest` | Español e inglés tienen exactamente las mismas claves de texto. |
 | `RecipeAutosaveTest` | Guardado del editor: una escritura por gesto, nada antes de cargar, nada se pierde al salir. |
 | `RecipeReinterpretTest` | Recuperación de recetas con la versión de origen mal identificada. |
 | `LegacyRecipeCompatPixelTest` | Una receta heredada de una foto EXIF 5 o 7, migrada, produce exactamente el mismo resultado que en la versión que la creó. |
@@ -59,10 +65,18 @@ Exportan fotos sintéticas de hasta 48 MP, comprueban MediaStore o Pictures/Nuvo
 metadatos, la cancelación y miden el pico del montón nativo (Logcat: `NuvoraMemory`).
 Resultados: `docs/EXPORTACION.md`.
 
+## Cambios intencionados en pruebas existentes (entrega 6)
+
+| Prueba | Cambio | Motivo |
+| --- | --- | --- |
+| `RecipeCodecTest.conservaClavesDesconocidasYMetadatos` | La clave desconocida de ejemplo pasa de `curves` a `grading`. | `curves` es ahora una clave conocida; la prueba sigue comprobando que se conservan las claves desconocidas. |
+
 ## Imágenes de referencia
 
 Están en `app/src/test/resources/golden/alpha-3.9/` y se generaron con el código de
 `v2.0-alpha.3.9` (commit `cfd6ece`) a partir de imágenes sintéticas, sin fotos personales.
+Las 5 de curvas (`curvas_*.png`, entrega 6) se generaron con el código de la entrega 6; al
+hacerlo, las 36 anteriores salieron idénticas byte a byte.
 
 Un cambio intencionado del render obliga a regenerarlas y revisarlas:
 
