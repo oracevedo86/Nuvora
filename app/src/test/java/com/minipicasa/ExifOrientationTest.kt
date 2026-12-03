@@ -11,7 +11,6 @@ import com.minipicasa.testutil.TestImages
 import com.minipicasa.testutil.TestImages.Quadrant
 import com.minipicasa.testutil.Transforms
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -21,20 +20,22 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.exifinterface.media.ExifInterface as AndroidxExif
 import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Orientación EXIF en las dos rutas de carga:
+ * Orientación EXIF en las rutas de carga de Nuvora:
  * - loadScaledBitmap (Editor.kt): editor, recorte y Wallpaper Studio;
- * - loadOriginalBitmap (Save.kt, privada): exportación a resolución original.
+ * - loadOriginalBitmap (Save.kt, privada): exportación a resolución original;
+ * - visor: Coil, cuya convención (espejo y después giro, según androidx ExifInterface)
+ *   se reproduce aquí para comprobar que todas las pantallas muestran lo mismo.
  *
  * Para cada orientación se guarda un JPEG cuyos píxeles están "como los dejó la cámara"
  * y se comprueba qué cuadrante queda en cada esquina tras cargarlo.
  *
- * Las orientaciones 5 y 7 tienen un error conocido en alpha 3.9 (aparecen giradas 180°).
- * Las pruebas de caracterización fijan ese comportamiento actual; las pruebas del
- * comportamiento correcto están desactivadas con @Ignore hasta la entrega 2.
+ * En alpha 3.9 las orientaciones 5 y 7 aparecían giradas 180° (error B1, corregido en la
+ * entrega 2). La evidencia de ese comportamiento está en GeometryOpsTest y docs/PRUEBAS.md.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -121,7 +122,6 @@ class ExifOrientationTest {
     }
 
     private val upright = listOf(Quadrant.TOP_LEFT, Quadrant.TOP_RIGHT, Quadrant.BOTTOM_LEFT, Quadrant.BOTTOM_RIGHT)
-    private val upsideDown = upright.reversed()
 
     private fun loadScaled(orientation: Int): Bitmap =
         loadScaledBitmap(context, jpegUri(orientation), 900) ?: error("no se pudo cargar la orientación $orientation")
@@ -159,20 +159,44 @@ class ExifOrientationTest {
     }
 
     @Test
-    fun alpha39_orientaciones5y7_quedanGiradas180_errorConocido() {
-        // Caracterización del error B1 del informe: TRANSPOSE y TRANSVERSE intercambiadas.
-        for (o in listOf(ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)) {
-            assertEquals("loadScaledBitmap, orientación $o", upsideDown, corners(loadScaled(o)))
-            assertEquals("loadOriginalBitmap, orientación $o", upsideDown, corners(loadOriginal(o)))
-        }
-    }
-
-    @Ignore("Error B1 conocido en alpha 3.9: se corrige en la entrega 2")
-    @Test
     fun orientaciones5y7_correctas() {
         for (o in listOf(ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)) {
             assertUpright(loadScaled(o), o, "loadScaledBitmap")
             assertUpright(loadOriginal(o), o, "loadOriginalBitmap")
+        }
+    }
+
+    /** Lo que muestra el visor: Coil aplica primero el espejo y después el giro de androidx ExifInterface. */
+    private fun viewerCorners(orientation: Int): List<Quadrant> {
+        val uri = jpegUri(orientation)
+        val exif = context.contentResolver.openInputStream(uri)!!.use { AndroidxExif(it) }
+        var shown = rawFor(orientation)
+        if (exif.isFlipped) shown = Transforms.flipH(shown)
+        shown = when (exif.rotationDegrees) {
+            90 -> Transforms.rot90cw(shown)
+            180 -> Transforms.rot180(shown)
+            270 -> Transforms.rot90ccw(shown)
+            else -> shown
+        }
+        return corners(shown.toBitmap())
+    }
+
+    @Test
+    fun visorEditorRecorteWallpaperYExportacionMuestranLoMismo() {
+        for (o in 1..8) {
+            assertEquals("visor, orientación $o", upright, viewerCorners(o))
+            assertUpright(loadScaled(o), o, "editor, recorte y Wallpaper Studio")
+            assertUpright(loadOriginal(o), o, "exportación")
+        }
+    }
+
+    @Test
+    fun matrizCentralizadaParaLasOchoOrientaciones() {
+        for (o in 1..8) {
+            val raw = rawFor(o).toBitmap()
+            val m = ExifOrientation.matrix(o)
+            val out = if (m.isIdentity) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+            assertEquals("orientación $o", canonical.data.toList(), Pixels.of(out).data.toList())
         }
     }
 

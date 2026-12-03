@@ -6,8 +6,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -40,11 +38,7 @@ fun saveBitmap(context: Context, bmp: Bitmap, quality: Int = 95): Boolean {
 
 // Decodifica la imagen completa y aplica la orientación EXIF sin reducir resolución.
 private fun loadOriginalBitmap(context: Context, uri: Uri): Bitmap? {
-    val orientation = context.contentResolver.openInputStream(uri)?.use {
-        ExifInterface(it).getAttributeInt(
-            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
-        )
-    } ?: ExifInterface.ORIENTATION_NORMAL
+    val orientation = ExifOrientation.read(context, uri)
 
     val options = BitmapFactory.Options().apply {
         inMutable = true
@@ -54,20 +48,7 @@ private fun loadOriginalBitmap(context: Context, uri: Uri): Bitmap? {
         BitmapFactory.decodeStream(it, null, options)
     } ?: return null
 
-    val matrix = Matrix()
-    when (orientation) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
-        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
-        ExifInterface.ORIENTATION_TRANSPOSE -> {
-            matrix.postRotate(90f); matrix.preScale(-1f, 1f)
-        }
-        ExifInterface.ORIENTATION_TRANSVERSE -> {
-            matrix.postRotate(270f); matrix.preScale(-1f, 1f)
-        }
-    }
+    val matrix = ExifOrientation.matrix(orientation)
     if (matrix.isIdentity) return decoded
     val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
     if (oriented !== decoded) decoded.recycle()
