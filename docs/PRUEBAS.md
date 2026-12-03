@@ -17,7 +17,11 @@ también las ejecuta antes de compilar.
 
 | Clase | Qué protege |
 | --- | --- |
-| `RecipeStorageTest` | Formato heredado de recetas: 12 campos (1.0.0–1.0.1) y 13 campos (1.0.2 en adelante). Es lo que la migración de la entrega 3 debe leer sin pérdidas. |
+| `RecipeStorageTest` | Formato heredado de recetas: 12 campos (1.0.0–1.0.1) y 13 campos (1.0.2 en adelante), leído sin pérdidas a través de las funciones que usa la app. |
+| `RecipeCodecTest` | Formato v2: ida y vuelta exacta, neutros omitidos, claves desconocidas conservadas, versiones futuras, JSON corrupto y valores inválidos. |
+| `RecipeMigrationTest` | Lectura del formato heredado, saneado, álgebra de orientaciones y compensación EXIF 5/7. Sin Android. |
+| `RecipeStoreTest` | Migración idempotente y no destructiva, ejecuciones repetidas, recetas corruptas, versiones futuras, fotos no identificables y compensación registrada. |
+| `LegacyRecipeCompatPixelTest` | Una receta heredada de una foto EXIF 5 o 7, migrada, produce exactamente el mismo resultado que en la versión que la creó. |
 | `CropMathTest` | Recuadro de recorte: proporciones, límites, tamaño mínimo y desplazamiento. |
 | `GeometryOpsTest` | Botones de giro y espejo en las 8 combinaciones: la imagen visible gira o se refleja como se espera y el recorte sigue sobre la misma zona de la foto. Orientaciones EXIF con transformaciones escritas a mano. Sin Android. |
 | `GeometryPixelTest` | Lo mismo contra el motor real: tras cada botón, la exportación es exactamente la anterior girada o reflejada. |
@@ -56,7 +60,12 @@ quede constancia de qué cambió y por qué.
 Ninguna imagen de referencia cambió: las correcciones afectan a la lectura EXIF y a los
 botones de la pantalla de recorte, no a `applyGeometry` ni al motor de color.
 
-## Errores conocidos fijados en las pruebas
+## Pruebas que cambiaron de forma intencionada en la entrega 3
 
-- **Receta ilegible.** `alpha39_recetaIlegibleSeDescartaEnSilencio` fija que hoy se devuelve
-  una receta neutra; la entrega 3 cambiará ese comportamiento.
+Las recetas ya no se guardan en el formato heredado (ver `docs/RECETAS.md`).
+
+| Prueba anterior | Ahora | Motivo |
+| --- | --- | --- |
+| `RecipeStorageTest.textoGuardadoEnAlpha39` | `formatoAlpha39SeLeeSinPerdidas` | Ya no se escribe ese texto. La prueba usa el texto exacto que escribía alpha 3.9, comprueba que se lee igual y que guardar no lo modifica. |
+| `RecipeStorageTest.alpha39_recetaIlegibleSeDescartaEnSilencio` | `recetaIlegibleSeConservaParaRecuperarla` | Antes se perdía en silencio; ahora se devuelve neutra, pero el texto se conserva en `recipes` y se copia a `recipes_unreadable`. |
+| `RecipeStorageTest.elSeparadorDecimalNoDependeDelIdioma` | Mismo nombre | Comprueba el JSON v2 en lugar del texto heredado. |
