@@ -13,6 +13,14 @@ El workflow `Tests` las ejecuta en cada push a `develop/nuvora-2.0` y a las rama
 `alpha4/**`, y en cada pull request hacia `develop/nuvora-2.0`. `Build APK`
 también las ejecuta antes de compilar.
 
+Trabajos del workflow `Tests`:
+
+| Trabajo | Qué hace |
+| --- | --- |
+| `unit-tests` | Pruebas JVM y Robolectric. |
+| `instrumented` | Pruebas en emulador, Android 9 (API 28) y Android 14 (API 34). |
+| `commits-compile` | Compila por separado cada commit nuevo del push (app, pruebas JVM e instrumentadas). |
+
 ## Qué cubren
 
 | Clase | Qué protege |
@@ -24,6 +32,10 @@ también las ejecuta antes de compilar.
 | `ExportPlannerTest` | Exportación por regiones: recortar en los píxeles guardados y orientar después da exactamente lo mismo que alpha 3.9 (1.800 combinaciones). Sin Android. |
 | `ExportRendererTest` | Renderizado de exportación contra el motor real, idéntico a alpha 3.9 con color y viñeta; sólo se decodifica la zona recortada; presupuesto de memoria y cancelación. |
 | `ExporterTest` | Exportación completa (ruta de Android 8 y 9): resolución, calidad JPEG, metadatos sin GPS, foto original intacta, cancelación sin restos, errores tipificados y nombres repetidos. |
+| `EditorSessionTest` | Estado del editor: un arrastre es un paso de deshacer, límite de 50 pasos, nada antes de cargar, guardado al terminar y al salir. |
+| `RecipeWriterTest` | Cola de escritura: vaciado síncrono, lo pendiente visible antes de escribirse, sin mezclas entre fotos, la última escritura gana con concurrencia. |
+| `PreviewResolutionTest` | Resolución de previsualización según pantalla y memoria. Sin Android. |
+| `RecipePresetsTest` | Los presets del editor son exactamente los de alpha 3.9 (los de las referencias). |
 | `RecipeAutosaveTest` | Guardado del editor: una escritura por gesto, nada antes de cargar, nada se pierde al salir. |
 | `RecipeReinterpretTest` | Recuperación de recetas con la versión de origen mal identificada. |
 | `LegacyRecipeCompatPixelTest` | Una receta heredada de una foto EXIF 5 o 7, migrada, produce exactamente el mismo resultado que en la versión que la creó. |

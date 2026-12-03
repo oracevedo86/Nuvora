@@ -59,7 +59,7 @@ The project is designed to provide an adaptive experience: the interface rearran
 - **Wallpaper Studio:** preview, position, and apply photos as home-screen or lock-screen wallpapers.
 - **Language support:** interface available in English and Spanish, following the device language.
 - **Adaptive layout:** dedicated layouts for phones and tablets.
-- **Non-destructive saving:** edited images are exported as copies to `Pictures/Nuvora`, leaving the original photo untouched.
+- **Non-destructive saving:** edited images are exported at full resolution as copies to `Pictures/Nuvora` (Android 8.0 and later), keeping photo metadata except location, and leaving the original photo untouched.
 
 ## 🛠️ Tech Stack
 
@@ -90,10 +90,11 @@ The project is designed to provide an adaptive experience: the interface rearran
 
 2. Open the project in Android Studio and wait for Gradle synchronization to finish.
 
-3. Run the app from Android Studio or build a debug APK:
+3. Run the app from Android Studio or build a debug APK with the Gradle wrapper:
 
    ```bash
-   gradle assembleDebug
+   ./gradlew assembleDebug
+   ./gradlew testDebugUnitTest   # unit and regression tests
    ```
 
 The APK will be generated at:
@@ -104,7 +105,11 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## ⚙️ Continuous Integration
 
-The repository includes a GitHub Actions workflow (`.github/workflows/build.yml`) that can be triggered manually to build a debug APK and publish it as a workflow artifact.
+- `Tests` (`.github/workflows/tests.yml`): JVM and Robolectric tests, instrumented tests on Android 9 and Android 14 emulators, and a per-commit compilation check.
+- `Build APK` (`.github/workflows/build.yml`): runs the tests and builds a debug APK (manual trigger).
+- `Build signed Release APK` (`.github/workflows/release.yml`): signed builds for the development branch.
+
+Technical documentation (Spanish): `docs/ARQUITECTURA.md`, `docs/PRUEBAS.md`, `docs/RECETAS.md`, `docs/EXPORTACION.md`, `docs/RIESGOS.md`.
 
 ## 🗺️ Project Status
 
