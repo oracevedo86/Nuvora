@@ -24,7 +24,8 @@ enum class ExportError(val messageRes: Int) {
     TOO_LARGE(R.string.export_error_too_large),
     OUT_OF_MEMORY(R.string.export_error_memory),
     WRITE_FAILED(R.string.export_error_write),
-    STORAGE_PERMISSION_REQUIRED(R.string.export_error_storage_permission)
+    STORAGE_PERMISSION_REQUIRED(R.string.export_error_storage_permission),
+    STORAGE_UNAVAILABLE(R.string.export_error_storage_unavailable)
 }
 
 class ExportException(val error: ExportError, message: String, cause: Throwable? = null) : Exception(message, cause)

@@ -70,6 +70,12 @@ android {
     }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 
+    // Pruebas instrumentadas: instalar con los permisos concedidos (Android 8 y 9 necesitan
+    // escribir en Pictures). Sólo afecta a instalaciones con Gradle/adb, no a la distribución.
+    installation {
+        installOptions.add("-g")
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

@@ -255,13 +255,8 @@ class ExportInstrumentedTest {
         if (Build.VERSION.SDK_INT >= 29) {
             assertEquals("content", result.uri.scheme)
         } else {
-            // Archivo directo, o MediaStore si este proceso aún no puede escribir en Pictures.
-            @Suppress("DEPRECATION")
-            val path = if (result.uri.scheme == "file") result.uri.path!! else
-                context.contentResolver.query(result.uri, arrayOf(MediaStore.Images.Media.DATA), null, null, null)!!
-                    .use { it.moveToFirst(); it.getString(0) }
-            Log.i("NuvoraMemory", "API ${Build.VERSION.SDK_INT}: ruta real $path")
-            assertTrue(path, path.contains("/Pictures/Nuvora/"))
+            assertEquals("file", result.uri.scheme)
+            assertTrue(result.uri.path!!, result.uri.path!!.contains("/Pictures/Nuvora/"))
         }
         assertEquals(800 to 600, boundsOf(result.uri))
     }

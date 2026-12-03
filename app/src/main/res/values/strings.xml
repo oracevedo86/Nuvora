@@ -145,4 +145,5 @@
     <string name="export_error_write">No se pudo guardar la copia en la galería</string>
     <string name="export_error_storage_permission">Para guardar copias en Android 8 y 9, Nuvora necesita permiso de almacenamiento</string>
     <string name="export_cancelled">Exportación cancelada</string>
+    <string name="export_error_storage_unavailable">Android aún no da acceso al almacenamiento a Nuvora. Cierra y vuelve a abrir la app e inténtalo de nuevo.</string>
 </resources>

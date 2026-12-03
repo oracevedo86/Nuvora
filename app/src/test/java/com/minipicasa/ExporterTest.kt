@@ -163,6 +163,17 @@ class ExporterTest {
     }
 
     @Test
+    fun almacenamientoNoDisponibleSeInformaSinDejarRestos() {
+        // La carpeta no se puede crear (aquí, porque hay un archivo con su nombre).
+        outDir.parentFile!!.mkdirs()
+        outDir.writeText("ocupado")
+        val r = export() as ExportResult.Failure
+        assertEquals(ExportError.STORAGE_UNAVAILABLE, r.error)
+        assertTrue(context.cacheDir.listFiles()!!.none { it.name.startsWith("nuvora-export-") })
+        outDir.delete()
+    }
+
+    @Test
     fun fotoInexistente() {
         val missing = Uri.parse("content://media/external/images/media/404")
         shadowOf(context.contentResolver).registerInputStreamSupplier(missing) { throw FileNotFoundException("no existe") }

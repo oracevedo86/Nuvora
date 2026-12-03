@@ -145,4 +145,5 @@
     <string name="export_error_write">The copy could not be saved to the gallery</string>
     <string name="export_error_storage_permission">To save copies on Android 8 and 9, Nuvora needs storage permission</string>
     <string name="export_cancelled">Export cancelled</string>
+    <string name="export_error_storage_unavailable">Android has not yet given Nuvora access to storage. Close and reopen the app, then try again.</string>
 </resources>
