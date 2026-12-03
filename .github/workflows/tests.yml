@@ -47,6 +47,31 @@ jobs:
       - name: Unit and regression tests
         run: ./gradlew testDebugUnitTest -Pnuvora.updateGoldens=${{ steps.mode.outputs.update }} --stacktrace
 
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = fail = skip = 0
+          for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+              s = ET.parse(f).getroot()
+              t, e, fa, sk = (int(s.get(k, 0)) for k in ("tests", "errors", "failures", "skipped"))
+              total += t; fail += e + fa; skip += sk
+              print(f"{s.get('name')}: {t} pruebas, {e + fa} fallos, {sk} omitidas, {s.get('time')} s")
+          print(f"TOTAL: {total} pruebas, {fail} fallos, {skip} omitidas")
+          PY
+
+      # Copia de las referencias generadas dentro del log, para poder revisarlas
+      # y versionarlas aunque no se descarguen los artefactos.
+      - name: Generated goldens (base64)
+        if: steps.mode.outputs.update == 'true'
+        run: |
+          (cd app/build/golden-out && find . -type f | sort | xargs sha256sum)
+          echo "-----BEGIN GOLDENS-----"
+          tar -C app/build/golden-out --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - . | base64 -w 0
+          echo
+          echo "-----END GOLDENS-----"
+
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -73,10 +98,3 @@ jobs:
           path: app/build/golden-diff
           if-no-files-found: ignore
           retention-days: 14
-
-      # Temporal (entrega 1): muestra el checksum oficial de la distribución para fijarlo en el wrapper.
-      - name: Official Gradle 8.9 checksum
-        if: always()
-        run: |
-          echo "oficial: $(curl -sSfL https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256)"
-          ls ~/.gradle/wrapper/dists/gradle-8.9-bin/*/gradle-8.9-bin.zip >/dev/null 2>&1 && sha256sum ~/.gradle/wrapper/dists/gradle-8.9-bin/*/gradle-8.9-bin.zip || true
