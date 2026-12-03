@@ -19,7 +19,9 @@ también las ejecuta antes de compilar.
 | --- | --- |
 | `RecipeStorageTest` | Formato heredado de recetas: 12 campos (1.0.0–1.0.1) y 13 campos (1.0.2 en adelante). Es lo que la migración de la entrega 3 debe leer sin pérdidas. |
 | `CropMathTest` | Recuadro de recorte: proporciones, límites, tamaño mínimo y desplazamiento. |
-| `ExifOrientationTest` | Las 8 orientaciones EXIF en la previsualización y en la exportación. |
+| `GeometryOpsTest` | Botones de giro y espejo en las 8 combinaciones: la imagen visible gira o se refleja como se espera y el recorte sigue sobre la misma zona de la foto. Orientaciones EXIF con transformaciones escritas a mano. Sin Android. |
+| `GeometryPixelTest` | Lo mismo contra el motor real: tras cada botón, la exportación es exactamente la anterior girada o reflejada. |
+| `ExifOrientationTest` | Las 8 orientaciones EXIF en el visor (convención de Coil), el editor, el recorte, Wallpaper Studio y la exportación. |
 | `EngineInvariantsTest` | Receta neutra idéntica, giros, espejo, orden giro → espejo → recorte, resolución original, cancelación sin dañar el original. |
 | `EngineGoldenTest` | Regresión visual de ajustes, efectos, presets, geometría y retoque automático contra las referencias de alpha 3.9. Se toleran diferencias de ±1 por canal en píxeles aislados, pero falla si cambia más del 0,5 % de los píxeles, aunque sea en 1 nivel. |
 
@@ -39,9 +41,22 @@ En el CI se regeneran sólo en ramas de trabajo y si el mensaje del commit inclu
 `[update-goldens]`; en `develop/nuvora-2.0` siempre se compara. Si una comparación
 falla, el resultado obtenido queda en `app/build/golden-diff/` (artefacto `golden-diff`).
 
+## Errores corregidos y evidencia del comportamiento anterior
+
+Corregidos en la entrega 2 (`GeometryOps.kt` y `ExifOrientation.kt`). Las pruebas
+`alpha39_*` de `GeometryOpsTest` reproducen el comportamiento de alpha 3.9 para que
+quede constancia de qué cambió y por qué.
+
+| Error | Alpha 3.9 | Ahora | Prueba de evidencia |
+| --- | --- | --- | --- |
+| B1. EXIF 5 y 7 | Se aplicaba el espejo antes del giro y la foto quedaba girada 180° en editor, recorte, Wallpaper Studio y exportación (el visor, con Coil, sí la mostraba bien). | Giro y después espejo, en una sola función para todas las pantallas. | `alpha39_exif5y7_quedabanGiradas180` |
+| B2. Girar con espejo | Se sumaba siempre un giro, y con el espejo activo la imagen giraba al revés y el recorte quedaba sobre otra zona. | Con espejo activo se resta un giro (espejo·giro·espejo = giro⁻¹). | `alpha39_conEspejoGirarALaDerechaGirabaAlaIzquierda` |
+| B3. Espejo y recorte | El recuadro no se reflejaba y pasaba a recortar la zona simétrica. | El recuadro se refleja con la imagen. | `alpha39_espejoNoReflejabaElRecorte` |
+
+Ninguna imagen de referencia cambió: las correcciones afectan a la lectura EXIF y a los
+botones de la pantalla de recorte, no a `applyGeometry` ni al motor de color.
+
 ## Errores conocidos fijados en las pruebas
 
-- **B1 — EXIF 5 y 7 intercambiadas.** `alpha39_orientaciones5y7_quedanGiradas180_errorConocido`
-  fija el comportamiento actual; `orientaciones5y7_correctas` está desactivada hasta la entrega 2.
 - **Receta ilegible.** `alpha39_recetaIlegibleSeDescartaEnSilencio` fija que hoy se devuelve
   una receta neutra; la entrega 3 cambiará ese comportamiento.
