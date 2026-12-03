@@ -41,7 +41,8 @@ para conservarlos cuando existan.
 
 ## Migración
 
-Perezosa: ocurre la primera vez que se lee la receta de una foto.
+Perezosa: ocurre la primera vez que se lee la receta de una foto. Desde la entrega 4 las
+lecturas y escrituras se hacen fuera del hilo principal, en un único hilo que mantiene el orden.
 
 1. Si existe en `recipes_v2` y se puede leer, se usa. No se vuelve a migrar (idempotente).
 2. Si no, se lee el texto heredado con las mismas reglas que alpha 3.9 (12 o 13 campos).
@@ -82,6 +83,29 @@ registrada y es reversible:
 ```
 
 ## Recuperación
+
+### Versión de origen mal identificada (EXIF 5 y 7)
+
+`RecipeStore.reinterpretLegacyOrigin(uri, authoring)` recalcula el giro y el espejo a partir
+del texto heredado (`meta.legacy`) como si lo hubiera creado otra versión:
+
+| `authoring` | Interpreta la receta como creada en |
+| --- | --- |
+| `LegacyGeometry.Authoring.RAW_PREVIEW` | 1.0.0 a 1.0.2 (imagen sin transformar) |
+| `LegacyGeometry.Authoring.ROTATED_180` | 1.0.3 a 2.0-alpha.3.9 (imagen girada 180°) |
+| `null` | Sin compensación (los valores heredados tal cual) |
+
+- Conserva los ajustes de color y el recorte actuales.
+- Si el usuario cambió el giro o el espejo después de migrar, no toca nada y devuelve
+  `GEOMETRY_CHANGED`.
+- Registra la nueva interpretación en `meta.exifCompensation` (`assumed: false`) y la anterior
+  en `meta.reinterpretedFrom`. Es reversible: basta con volver a llamarla con la anterior.
+- Devuelve `NOT_APPLICABLE` si la receta no proviene del formato heredado o la foto no es 5 ni 7.
+
+Todavía no hay una opción en la interfaz; se usará desde una futura pantalla de diagnóstico
+o soporte. Sus casos están probados en `RecipeReinterpretTest`.
+
+### Otros datos
 
 - Receta heredada original: `recipes` (intacta) y `meta.legacy`.
 - Compensación aplicada: `meta.exifCompensation` guarda los valores anteriores.

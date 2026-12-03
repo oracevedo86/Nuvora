@@ -21,6 +21,11 @@ también las ejecuta antes de compilar.
 | `RecipeCodecTest` | Formato v2: ida y vuelta exacta, neutros omitidos, claves desconocidas conservadas, versiones futuras, JSON corrupto y valores inválidos. |
 | `RecipeMigrationTest` | Lectura del formato heredado, saneado, álgebra de orientaciones y compensación EXIF 5/7. Sin Android. |
 | `RecipeStoreTest` | Migración idempotente y no destructiva, ejecuciones repetidas, recetas corruptas, versiones futuras, fotos no identificables y compensación registrada. |
+| `ExportPlannerTest` | Exportación por regiones: recortar en los píxeles guardados y orientar después da exactamente lo mismo que alpha 3.9 (1.800 combinaciones). Sin Android. |
+| `ExportRendererTest` | Renderizado de exportación contra el motor real, idéntico a alpha 3.9 con color y viñeta; sólo se decodifica la zona recortada; presupuesto de memoria y cancelación. |
+| `ExporterTest` | Exportación completa (ruta de Android 8 y 9): resolución, calidad JPEG, metadatos sin GPS, foto original intacta, cancelación sin restos, errores tipificados y nombres repetidos. |
+| `RecipeAutosaveTest` | Guardado del editor: una escritura por gesto, nada antes de cargar, nada se pierde al salir. |
+| `RecipeReinterpretTest` | Recuperación de recetas con la versión de origen mal identificada. |
 | `LegacyRecipeCompatPixelTest` | Una receta heredada de una foto EXIF 5 o 7, migrada, produce exactamente el mismo resultado que en la versión que la creó. |
 | `CropMathTest` | Recuadro de recorte: proporciones, límites, tamaño mínimo y desplazamiento. |
 | `GeometryOpsTest` | Botones de giro y espejo en las 8 combinaciones: la imagen visible gira o se refleja como se espera y el recorte sigue sobre la misma zona de la foto. Orientaciones EXIF con transformaciones escritas a mano. Sin Android. |
@@ -28,6 +33,19 @@ también las ejecuta antes de compilar.
 | `ExifOrientationTest` | Las 8 orientaciones EXIF en el visor (convención de Coil), el editor, el recorte, Wallpaper Studio y la exportación. |
 | `EngineInvariantsTest` | Receta neutra idéntica, giros, espejo, orden giro → espejo → recorte, resolución original, cancelación sin dañar el original. |
 | `EngineGoldenTest` | Regresión visual de ajustes, efectos, presets, geometría y retoque automático contra las referencias de alpha 3.9. Se toleran diferencias de ±1 por canal en píxeles aislados, pero falla si cambia más del 0,5 % de los píxeles, aunque sea en 1 nivel. |
+
+## Pruebas instrumentadas (emulador)
+
+`app/src/androidTest/` se ejecuta en el CI (trabajo `instrumented`) en emuladores Android 9
+(API 28) y Android 14 (API 34):
+
+```bash
+./gradlew connectedDebugAndroidTest   # con un emulador o dispositivo conectado
+```
+
+Exportan fotos sintéticas de hasta 48 MP, comprueban MediaStore o Pictures/Nuvora, los
+metadatos, la cancelación y miden el pico del montón nativo (Logcat: `NuvoraMemory`).
+Resultados: `docs/EXPORTACION.md`.
 
 ## Imágenes de referencia
 
