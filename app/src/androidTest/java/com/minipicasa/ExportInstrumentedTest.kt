@@ -235,16 +235,14 @@ class ExportInstrumentedTest {
             runCatching { d.await() }
         }
         assertTrue(outcome.isFailure)
-        if (Build.VERSION.SDK_INT >= 29) {
-            val projection = arrayOf(MediaStore.Images.Media._ID)
-            val count = context.contentResolver.query(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection,
-                "${MediaStore.Images.Media.DISPLAY_NAME} = ?", arrayOf(name), null
-            )?.use { it.count } ?: 0
-            assertEquals("sin entradas pendientes en MediaStore", 0, count)
-        } else {
-            val dir = Exporter.legacyDirectory()
-            assertTrue(dir.listFiles()?.none { it.name.contains(name) } ?: true)
+        val projection = arrayOf(MediaStore.Images.Media._ID)
+        val count = context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection,
+            "${MediaStore.Images.Media.DISPLAY_NAME} = ?", arrayOf(name), null
+        )?.use { it.count } ?: 0
+        assertEquals("sin entradas en MediaStore", 0, count)
+        if (Build.VERSION.SDK_INT < 29) {
+            assertTrue(Exporter.legacyDirectory().listFiles()?.none { it.name.contains(name) } ?: true)
         }
         assertTrue(context.cacheDir.listFiles()!!.none { it.name.startsWith("nuvora-export-") })
     }
@@ -254,8 +252,17 @@ class ExportInstrumentedTest {
         val file = makeJpeg("nuvora-ruta.jpg", 800, 600, 1)
         val result = export(Uri.fromFile(file), Recipe(), "Nuvora_test_ruta.jpg")
         Log.i("NuvoraMemory", "API ${Build.VERSION.SDK_INT}: copia publicada en ${result.uri}")
-        if (Build.VERSION.SDK_INT >= 29) assertEquals("content", result.uri.scheme)
-        else assertTrue(result.uri.path!!.contains("/Pictures/Nuvora/"))
+        if (Build.VERSION.SDK_INT >= 29) {
+            assertEquals("content", result.uri.scheme)
+        } else {
+            // Archivo directo, o MediaStore si este proceso aún no puede escribir en Pictures.
+            @Suppress("DEPRECATION")
+            val path = if (result.uri.scheme == "file") result.uri.path!! else
+                context.contentResolver.query(result.uri, arrayOf(MediaStore.Images.Media.DATA), null, null, null)!!
+                    .use { it.moveToFirst(); it.getString(0) }
+            Log.i("NuvoraMemory", "API ${Build.VERSION.SDK_INT}: ruta real $path")
+            assertTrue(path, path.contains("/Pictures/Nuvora/"))
+        }
         assertEquals(800 to 600, boundsOf(result.uri))
     }
 }

@@ -149,13 +149,20 @@ class UriExportSource private constructor(
     private fun decodeWithRegionDecoder(rect: PixelRect): Bitmap? = open().use { input ->
         val decoder = if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(input)
         else BitmapRegionDecoder.newInstance(input, false)
+        // BitmapRegionDecoder ignora inMutable y devuelve un mapa inmutable, que obligaría a
+        // otra copia completa para aplicar el color. Se decodifica sobre un mapa propio (inBitmap).
+        val target = Bitmap.createBitmap(rect.width, rect.height, Bitmap.Config.ARGB_8888)
         try {
-            // Mutable para aplicar el color sobre la misma región sin otra copia completa.
             val options = BitmapFactory.Options().apply {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
-                inMutable = true
+                inBitmap = target
             }
-            decoder?.decodeRegion(Rect(rect.left, rect.top, rect.right, rect.bottom), options)
+            val decoded = decoder?.decodeRegion(Rect(rect.left, rect.top, rect.right, rect.bottom), options)
+            if (decoded !== target) target.recycle()
+            decoded
+        } catch (error: Throwable) {
+            target.recycle()
+            throw error
         } finally {
             decoder?.recycle()
         }

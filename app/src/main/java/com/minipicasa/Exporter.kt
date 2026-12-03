@@ -130,7 +130,7 @@ object Exporter {
             check()
             onStage("publicación")
             val published = if (legacyStorage) {
-                publishLegacy(context, temp, options.displayName, check)
+                publishLegacy(context, temp, options.displayName, dateTaken(context, uri), check)
             } else {
                 publishMediaStore(context, temp, options.displayName, dateTaken(context, uri), check)
             }
@@ -197,9 +197,18 @@ object Exporter {
         }
     }
 
-    private suspend fun publishLegacy(context: Context, temp: File, name: String, check: () -> Unit): Uri {
+    /**
+     * Android 8 y 9. Si la app puede escribir en Pictures/Nuvora, se escribe el archivo
+     * directamente. Si no (por ejemplo, el permiso se acaba de conceder y el sistema aún no
+     * dio acceso al almacenamiento a este proceso), MediaStore crea y escribe el archivo.
+     */
+    private suspend fun publishLegacy(context: Context, temp: File, name: String, dateTaken: Long?, check: () -> Unit): Uri {
         val dir = legacyDirectory()
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("no se pudo crear $dir")
+        val writable = (dir.isDirectory || dir.mkdirs()) && dir.canWrite()
+        if (!writable) {
+            Log.i(TAG, "Sin acceso directo a $dir; se guarda a través de MediaStore")
+            return publishLegacyMediaStore(context, temp, File(dir, name), dateTaken, check)
+        }
         val partial = File(dir, PENDING_PREFIX + name)
         var final = File(dir, name)
         var n = 1
@@ -214,6 +223,32 @@ object Exporter {
         }
         MediaScannerConnection.scanFile(context, arrayOf(final.absolutePath), arrayOf("image/jpeg"), null)
         return Uri.fromFile(final)
+    }
+
+    private suspend fun publishLegacyMediaStore(
+        context: Context, temp: File, target: File, dateTaken: Long?, check: () -> Unit
+    ): Uri {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, target.name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            @Suppress("DEPRECATION")
+            put(MediaStore.Images.Media.DATA, target.absolutePath)
+            dateTaken?.let { put(MediaStore.Images.Media.DATE_TAKEN, it) }
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("MediaStore no creó la entrada para $target")
+        try {
+            (resolver.openOutputStream(uri) ?: throw IOException("sin flujo de salida")).use { out ->
+                temp.inputStream().use { input -> copy(input, out, check) }
+            }
+            check()
+        } catch (error: Throwable) {
+            withContext(NonCancellable) { runCatching { resolver.delete(uri, null, null) } }
+            throw error
+        }
+        MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf("image/jpeg"), null)
+        return uri
     }
 
     private fun copy(input: InputStream, out: java.io.OutputStream, check: () -> Unit) {
