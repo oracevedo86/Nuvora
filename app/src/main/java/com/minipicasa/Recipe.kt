@@ -20,7 +20,15 @@ data class Recipe(
     val cropB: Float = 1f,
     val flipHorizontal: Boolean = false,
     val curves: Curves = Curves.Identity  // curvas RGB (Alpha 4); neutras por defecto
-)
+) {
+    /** Mismo texto que alpha 3.9 cuando las curvas son neutras (lo usan referencias de prueba y registros). */
+    override fun toString(): String {
+        val base = "Recipe(brightness=$brightness, contrast=$contrast, saturation=$saturation, warmth=$warmth, " +
+            "shadows=$shadows, effect=$effect, vignette=$vignette, turns=$turns, cropL=$cropL, cropT=$cropT, " +
+            "cropR=$cropR, cropB=$cropB, flipHorizontal=$flipHorizontal"
+        return if (curves.isIdentity) "$base)" else "$base, curves=$curves)"
+    }
+}
 
 fun Recipe.toColorMatrix(): ColorMatrix {
     val s = saturation
