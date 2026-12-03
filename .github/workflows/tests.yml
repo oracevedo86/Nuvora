@@ -31,6 +31,17 @@ jobs:
       # Sin gradle-version: se usa la versión fijada por el wrapper del repositorio.
       - uses: gradle/actions/setup-gradle@v4
 
+      # Maven Central limita a veces las descargas desde los runners (HTTP 429).
+      # Se descarga antes el Android simulado de Robolectric, con reintentos espaciados.
+      - name: Prefetch Robolectric runtime (with retries)
+        run: |
+          for i in 1 2 3 4 5; do
+            ./gradlew :app:copyRobolectricRuntime --no-daemon && exit 0
+            echo "Intento $i fallido; nuevo intento en $((i * 45)) s"
+            sleep $((i * 45))
+          done
+          exit 1
+
       # Las referencias sólo se regeneran en ramas de trabajo y si el commit lo pide
       # con [update-goldens]. En develop/nuvora-2.0 siempre se compara.
       - name: Decide golden mode
