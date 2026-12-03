@@ -209,6 +209,13 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
         }
     }
 
+    // Giro y espejo actúan sobre la imagen visible; el recuadro se transforma con ella.
+    fun applyGeometryOp(op: (GeometryState) -> GeometryState) {
+        val next = op(GeometryState(recipe.turns, recipe.flipHorizontal, crop))
+        recipe = recipe.copy(turns = next.turns, flipHorizontal = next.flipHorizontal)
+        crop = next.crop
+    }
+
     fun pickRatio(v: Float) {
         val s = shown ?: return
         val rr = if (s.height > s.width && v > 1f) 1f / v else v
@@ -236,17 +243,15 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CropAction(stringResource(R.string.rotate_left), Icons.Rounded.RotateLeft, Modifier.weight(1f)) {
-                    recipe = recipe.copy(turns = (recipe.turns + 3) % 4)
-                    crop = CropRect(crop.t, 1f - crop.r, crop.b, 1f - crop.l)
+                    applyGeometryOp(GeometryOps::rotateLeft)
                     ratio = ratio?.let { 1f / it }
                 }
                 CropAction(stringResource(R.string.rotate_right), Icons.Rounded.RotateRight, Modifier.weight(1f)) {
-                    recipe = recipe.copy(turns = (recipe.turns + 1) % 4)
-                    crop = CropRect(1f - crop.b, crop.l, 1f - crop.t, crop.r)
+                    applyGeometryOp(GeometryOps::rotateRight)
                     ratio = ratio?.let { 1f / it }
                 }
                 CropAction(stringResource(R.string.flip), Icons.Rounded.Flip, Modifier.weight(1f)) {
-                    recipe = recipe.copy(flipHorizontal = !recipe.flipHorizontal)
+                    applyGeometryOp(GeometryOps::flipHorizontal)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
