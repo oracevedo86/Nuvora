@@ -7,7 +7,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.Manifest
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -363,10 +369,14 @@ private fun RecipePresetRow(
 @Composable
 fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initialRecipe: Recipe? = null) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var original by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
-    var recipe by remember(uri, initialRecipe) { mutableStateOf(initialRecipe ?: loadRecipe(context, uri)) }
+    // La receta guardada se carga fuera del hilo principal; hasta entonces no se aceptan cambios.
+    var recipe by remember(uri, initialRecipe) { mutableStateOf(initialRecipe ?: Recipe()) }
+    var recipeLoaded by remember(uri, initialRecipe) { mutableStateOf(initialRecipe != null) }
+    val autosave = remember(uri, initialRecipe) {
+        RecipeAutosave { saveRecipeInBackground(context, uri, it) }.also { a -> initialRecipe?.let { a.loaded(it) } }
+    }
     val undoStack = remember(uri, initialRecipe) { mutableStateListOf<Recipe>() }
     val redoStack = remember(uri, initialRecipe) { mutableStateListOf<Recipe>() }
     var gestureStart by remember(uri, initialRecipe) { mutableStateOf<Recipe?>(null) }
@@ -380,15 +390,30 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
         gestureStart = null
     }
     fun adjust(next: Recipe) {
-        if (next == recipe) return
+        if (!recipeLoaded || next == recipe) return
         if (gestureStart == null) gestureStart = recipe
         recipe = next
     }
     fun commitRecipe(next: Recipe) {
+        if (!recipeLoaded) return
         finishAdjustment()
         if (next != recipe) { pushUndo(recipe); recipe = next }
     }
-    LaunchedEffect(recipe) { saveRecipe(context, uri, recipe) }
+    // Se guarda al terminar cada gesto o cambio puntual, no en cada paso del slider.
+    LaunchedEffect(recipe, gestureStart, recipeLoaded) { autosave.onChange(recipe, gestureStart != null) }
+    // Al salir del editor o pasar a segundo plano se guarda lo pendiente, incluso a mitad de un gesto.
+    val latestRecipe by rememberUpdatedState(recipe)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(autosave, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) autosave.flush(latestRecipe)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            autosave.flush(latestRecipe)
+        }
+    }
     var jpegQuality by remember(uri) { mutableFloatStateOf(95f) }
     var saving by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) }
@@ -397,7 +422,21 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     var recipePreviewName by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uri) {
-        original = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 900) }
+        try {
+            if (!recipeLoaded) {
+                val stored = loadRecipeInBackground(context, uri)
+                recipe = stored
+                autosave.loaded(stored)
+                recipeLoaded = true
+            }
+            original = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 900) }
+                ?: throw ExportException(ExportError.UNSUPPORTED_FORMAT, "$uri")
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            Toast.makeText(context, context.getString(imageLoadErrorMessage(error)), Toast.LENGTH_LONG).show()
+            onClose()
+        }
     }
     LaunchedEffect(original, recipe, recipePreview) {
         val src = original ?: return@LaunchedEffect
@@ -435,6 +474,26 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
         }
     }
     var exportDialog by remember { mutableStateOf(false) }
+    // La exportación no depende de esta pantalla: si se cierra el editor, termina igual.
+    fun startExport(snapshot: Recipe, quality: Int) {
+        saving = true
+        val app = context.applicationContext
+        Exporter.start(context, uri, snapshot, Exporter.Options(quality = quality)) { result ->
+            saving = false
+            val message = when (result) {
+                is ExportResult.Success -> R.string.copy_saved
+                is ExportResult.Failure -> result.error.messageRes
+                ExportResult.Cancelled -> R.string.export_cancelled
+            }
+            Toast.makeText(app, app.getString(message), Toast.LENGTH_LONG).show()
+        }
+    }
+    var pendingExport by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pendingExport?.invoke()
+        else Toast.makeText(context, context.getString(R.string.export_error_storage_permission), Toast.LENGTH_LONG).show()
+        pendingExport = null
+    }
     val colors = MaterialTheme.colorScheme
     var categoryReady by remember { mutableStateOf(true) }
     LaunchedEffect(tab) {
@@ -455,12 +514,12 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                     exportDialog = false
                     val snapshot = recipe
                     val quality = jpegQuality.toInt()
-                    saving = true
-                    scope.launch {
-                        try {
-                            val ok = withContext(Dispatchers.Default) { saveEdited(context, uri, snapshot, quality) }
-                            Toast.makeText(context, if (ok) context.getString(R.string.copy_saved) else context.getString(R.string.copy_save_failed), Toast.LENGTH_LONG).show()
-                        } finally { saving = false }
+                    val start = { startExport(snapshot, quality) }
+                    if (Exporter.needsStoragePermission(context)) {
+                        pendingExport = start
+                        storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        start()
                     }
                 }) { Text(stringResource(R.string.studio_export)) }
             },
@@ -774,4 +833,13 @@ fun SliderRow(
             }
         )
     }
+}
+
+/** Mensaje para un fallo al abrir una foto en el editor, el recorte o Wallpaper Studio. */
+fun imageLoadErrorMessage(error: Throwable): Int = when (error) {
+    is java.io.FileNotFoundException -> R.string.export_error_not_found
+    is SecurityException -> R.string.export_error_permission
+    is OutOfMemoryError -> R.string.export_error_memory
+    is ExportException -> error.error.messageRes
+    else -> R.string.export_error_unsupported
 }

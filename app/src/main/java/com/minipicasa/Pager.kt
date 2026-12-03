@@ -64,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 // ---------- Recordar la receta de cada foto ----------
 
@@ -282,14 +283,15 @@ private fun PhotoPagerScreen(photos: List<Uri>, start: Uri, onClose: () -> Unit)
     var showDetails by remember { mutableStateOf(false) }
 
     val uri = photos[pagerState.currentPage.coerceIn(0, photos.size - 1)]
-    val edited = remember(uri, mode) { hasRecipe(context, uri) }
+    val edited by produceState(false, uri, mode) { value = hasRecipeInBackground(context, uri) }
+    val scope = rememberCoroutineScope()
     val photoDate = remember(uri) { photoDateLabel(context, uri) }
 
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            pendingDelete?.let { saveRecipe(context, it, Recipe()) }
+            pendingDelete?.let { saveRecipeInBackground(context, it, Recipe()) }
             Toast.makeText(context, context.getString(R.string.photo_trashed), Toast.LENGTH_SHORT).show()
             pendingDelete = null
             onClose()
@@ -422,9 +424,11 @@ private fun PhotoPagerScreen(photos: List<Uri>, start: Uri, onClose: () -> Unit)
                         ViewerAction(stringResource(R.string.crop), Icons.Rounded.ContentCut, Modifier.weight(1f)) { mode = 2 }
                         ViewerAction(stringResource(R.string.edit), Icons.Rounded.Edit, Modifier.weight(1f), emphasized = true) { wallpaperReturnsToEditor = false; mode = 1 }
                         ViewerAction(stringResource(R.string.wallpaper), Icons.Rounded.Wallpaper, Modifier.weight(1f)) {
-                            wallpaperRecipe = loadRecipe(context, uri)
-                            wallpaperReturnsToEditor = false
-                            mode = 3
+                            scope.launch {
+                                wallpaperRecipe = loadRecipeInBackground(context, uri)
+                                wallpaperReturnsToEditor = false
+                                mode = 3
+                            }
                         }
                         ViewerAction(stringResource(R.string.share), Icons.Rounded.Share, Modifier.weight(1f)) { shareImage(context, uri) }
                         ViewerAction(stringResource(R.string.delete), Icons.Rounded.Delete, Modifier.weight(1f), destructive = true) { askDelete() }

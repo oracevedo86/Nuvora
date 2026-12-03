@@ -191,16 +191,28 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
     val context = LocalContext.current
     BackHandler(onBack = onDone)
 
-    var recipe by remember(uri) { mutableStateOf(loadRecipe(context, uri)) }
+    // La receta se carga fuera del hilo principal; hasta entonces los botones no hacen nada.
+    var recipe by remember(uri) { mutableStateOf(Recipe()) }
+    var loaded by remember(uri) { mutableStateOf(false) }
     var base by remember(uri) { mutableStateOf<Bitmap?>(null) }
-    var crop by remember(uri) {
-        mutableStateOf(CropRect(recipe.cropL, recipe.cropT, recipe.cropR, recipe.cropB))
-    }
+    var crop by remember(uri) { mutableStateOf(CropRect(0f, 0f, 1f, 1f)) }
     var ratio by remember(uri) { mutableStateOf<Float?>(null) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(uri) {
-        base = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 1200) }
+        try {
+            val stored = loadRecipeInBackground(context, uri)
+            recipe = stored
+            crop = CropRect(stored.cropL, stored.cropT, stored.cropR, stored.cropB)
+            loaded = true
+            base = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, 1200) }
+                ?: throw ExportException(ExportError.UNSUPPORTED_FORMAT, "$uri")
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(context, context.getString(imageLoadErrorMessage(error)), android.widget.Toast.LENGTH_LONG).show()
+            onDone()
+        }
     }
     val shown = remember(base, recipe.turns, recipe.flipHorizontal) {
         base?.let { source ->
@@ -211,6 +223,7 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
 
     // Giro y espejo actúan sobre la imagen visible; el recuadro se transforma con ella.
     fun applyGeometryOp(op: (GeometryState) -> GeometryState) {
+        if (!loaded) return
         val next = op(GeometryState(recipe.turns, recipe.flipHorizontal, crop))
         recipe = recipe.copy(turns = next.turns, flipHorizontal = next.flipHorizontal)
         crop = next.crop
@@ -256,13 +269,16 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CropAction(stringResource(R.string.reset), Icons.Rounded.Refresh, Modifier.weight(1f)) {
+                    if (!loaded) return@CropAction
                     recipe = recipe.copy(turns = 0, flipHorizontal = false)
                     crop = CropRect(0f, 0f, 1f, 1f)
                     ratio = null
                 }
                 CropAction(stringResource(R.string.cancel), Icons.Rounded.Close, Modifier.weight(1f)) { onDone() }
                 CropAction(stringResource(R.string.done), Icons.Rounded.Done, Modifier.weight(1f), emphasized = true) {
-                    saveRecipe(
+                    // Sin cargar no hay nada que guardar. Si no, se guarda en segundo plano; como las
+                    // recetas usan un solo hilo, el editor que se abra después leerá esta versión.
+                    if (loaded) saveRecipeInBackground(
                         context, uri,
                         recipe.copy(
                             cropL = crop.l, cropT = crop.t,

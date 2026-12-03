@@ -123,7 +123,7 @@ fun WallpaperStudio(uri: Uri, recipe: Recipe, onClose: () -> Unit) {
     var preview by remember(uri) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(uri, recipe) {
-        val loaded = withContext(Dispatchers.IO) {
+        val loaded = try { withContext(Dispatchers.IO) {
             val source = loadScaledBitmap(context, uri, 1600) ?: return@withContext null
             try {
                 val result = applyRecipe(source, recipe, inPlaceColor = true)
@@ -133,6 +133,17 @@ fun WallpaperStudio(uri: Uri, recipe: Recipe, onClose: () -> Unit) {
                 if (!source.isRecycled) source.recycle()
                 throw error
             }
+        } } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            Toast.makeText(context, context.getString(imageLoadErrorMessage(error)), Toast.LENGTH_LONG).show()
+            onClose()
+            return@LaunchedEffect
+        }
+        if (loaded == null) {
+            Toast.makeText(context, context.getString(R.string.export_error_unsupported), Toast.LENGTH_LONG).show()
+            onClose()
+            return@LaunchedEffect
         }
         preview = loaded
     }
