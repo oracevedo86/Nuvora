@@ -19,9 +19,15 @@ import java.util.Locale
 /**
  * Formato heredado de recetas (SharedPreferences "recipes", valores separados por "|").
  *
- * Estas pruebas fijan lo que la migración de la entrega 3 tendrá que leer sin pérdidas:
+ * Fijan lo que la migración debe leer sin pérdidas:
  * - 12 campos: versiones publicadas 1.0.0 y 1.0.1;
  * - 13 campos (temperatura al final): 1.0.2, 1.0.3 y 2.0-alpha.3.9.
+ *
+ * Desde la entrega 3 las recetas se guardan en formato v2 (RecipeStore). Dos pruebas
+ * cambiaron de forma intencionada y se documentan en docs/PRUEBAS.md:
+ * - textoGuardadoEnAlpha39 → formatoAlpha39SeLeeSinPerdidas: ya no se escribe ese texto,
+ *   pero se sigue leyendo igual;
+ * - alpha39_recetaIlegibleSeDescartaEnSilencio → recetaIlegibleSeConservaParaRecuperarla.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -48,19 +54,22 @@ class RecipeStorageTest {
     }
 
     @Test
-    fun textoGuardadoEnAlpha39() {
-        saveRecipe(context, uri, full)
-        assertEquals(
-            "12.5|1.18|0.82|44.0|1|18.0|3|0.1|0.2|0.85|0.95|true|-37.0",
-            prefs.getString(uri.toString(), null)
-        )
+    fun formatoAlpha39SeLeeSinPerdidas() {
+        // Texto exacto que escribía alpha 3.9 para `full`.
+        prefs.edit().putString(uri.toString(), "12.5|1.18|0.82|44.0|1|18.0|3|0.1|0.2|0.85|0.95|true|-37.0").commit()
+        assertEquals(full, loadRecipe(context, uri))
+        // Guardar ya no reescribe el formato heredado: queda intacto como respaldo.
+        saveRecipe(context, uri, full.copy(brightness = 1f))
+        assertEquals("12.5|1.18|0.82|44.0|1|18.0|3|0.1|0.2|0.85|0.95|true|-37.0", prefs.getString(uri.toString(), null))
+        assertEquals(full.copy(brightness = 1f), loadRecipe(context, uri))
     }
 
     @Test
     fun elSeparadorDecimalNoDependeDelIdioma() {
         Locale.setDefault(Locale("es", "CL"))
         saveRecipe(context, uri, full)
-        assertFalse(prefs.getString(uri.toString(), null)!!.contains(","))
+        val stored = context.getSharedPreferences(RecipeStore.PREFS_V2, Context.MODE_PRIVATE).getString(uri.toString(), null)!!
+        assertTrue("decimales con punto: $stored", stored.contains("12.5") && !stored.contains("12,5"))
         assertEquals(full, loadRecipe(context, uri))
     }
 
@@ -98,11 +107,15 @@ class RecipeStorageTest {
     }
 
     @Test
-    fun alpha39_recetaIlegibleSeDescartaEnSilencio() {
-        // Caracterización: hoy se pierde la receta. La entrega 3 la conservará aparte.
+    fun recetaIlegibleSeConservaParaRecuperarla() {
+        // Alpha 3.9 la descartaba en silencio. Ahora se devuelve neutra, pero el texto se
+        // conserva en "recipes" y se copia a "recipes_unreadable".
         prefs.edit().putString(uri.toString(), "no|es|una|receta").commit()
         assertEquals(Recipe(), loadRecipe(context, uri))
-        assertTrue("alpha 3.9 no borra el texto original al leer", prefs.contains(uri.toString()))
+        assertTrue("el texto original sigue en recipes", prefs.contains(uri.toString()))
+        val copy = context.getSharedPreferences(RecipeStore.PREFS_UNREADABLE, Context.MODE_PRIVATE)
+            .getString("legacy:$uri", null)
+        assertEquals("no|es|una|receta", copy)
     }
 
     @Test

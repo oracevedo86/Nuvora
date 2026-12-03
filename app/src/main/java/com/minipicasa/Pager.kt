@@ -67,51 +67,13 @@ import coil.compose.AsyncImage
 
 // ---------- Recordar la receta de cada foto ----------
 
-private fun recipePrefs(context: Context) =
-    context.getSharedPreferences("recipes", Context.MODE_PRIVATE)
+// Formato, migración y copias de seguridad: RecipeStore.kt.
 
-fun loadRecipe(context: Context, uri: Uri): Recipe {
-    val s = recipePrefs(context).getString(uri.toString(), null) ?: return Recipe()
-    return try {
-        val p = s.split("|")
-        Recipe(
-            brightness = p[0].toFloat(),
-            contrast = p[1].toFloat(),
-            saturation = p[2].toFloat(),
-            warmth = p.getOrNull(12)?.toFloat() ?: 0f,
-            shadows = p[3].toFloat(),
-            effect = p[4].toInt(),
-            vignette = p[5].toFloat(),
-            turns = p.getOrNull(6)?.toInt() ?: 0,
-            cropL = p.getOrNull(7)?.toFloat() ?: 0f,
-            cropT = p.getOrNull(8)?.toFloat() ?: 0f,
-            cropR = p.getOrNull(9)?.toFloat() ?: 1f,
-            cropB = p.getOrNull(10)?.toFloat() ?: 1f,
-            flipHorizontal = p.getOrNull(11)?.toBooleanStrictOrNull() ?: false
-        )
-    } catch (e: Exception) {
-        Recipe()
-    }
-}
+fun loadRecipe(context: Context, uri: Uri): Recipe = RecipeStore(context).load(uri)
 
-fun saveRecipe(context: Context, uri: Uri, recipe: Recipe) {
-    val edit = recipePrefs(context).edit()
-    if (recipe == Recipe()) {
-        edit.remove(uri.toString())
-    } else {
-        edit.putString(
-            uri.toString(),
-            "${recipe.brightness}|${recipe.contrast}|${recipe.saturation}|" +
-                "${recipe.shadows}|${recipe.effect}|${recipe.vignette}|" +
-                "${recipe.turns}|${recipe.cropL}|${recipe.cropT}|" +
-                "${recipe.cropR}|${recipe.cropB}|${recipe.flipHorizontal}|${recipe.warmth}"
-        )
-    }
-    edit.apply()
-}
+fun saveRecipe(context: Context, uri: Uri, recipe: Recipe) = RecipeStore(context).save(uri, recipe)
 
-fun hasRecipe(context: Context, uri: Uri): Boolean =
-    recipePrefs(context).contains(uri.toString())
+fun hasRecipe(context: Context, uri: Uri): Boolean = RecipeStore(context).has(uri)
 
 // ---------- Compartir ----------
 

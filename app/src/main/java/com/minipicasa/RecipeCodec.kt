@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 oracevedo86
+package com.minipicasa
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.math.BigDecimal
+
+/**
+ * Formato versionado de recetas (v2), en JSON:
+ *
+ * ```
+ * {"v":2,
+ *  "light":{"brightness":5,"contrast":1.04,"shadows":12},
+ *  "color":{"saturation":1.08,"warmth":28},
+ *  "effects":{"effect":1,"vignette":8},
+ *  "geometry":{"turns":1,"flipH":true,"crop":[0.1,0.2,0.9,0.8]},
+ *  "meta":{...}}
+ * ```
+ *
+ * Reglas para ampliarlo sin romper nada:
+ * - Los valores neutros no se escriben: una sección o clave ausente es neutra. Así una
+ *   herramienta nueva (curvas, HSL…) no altera las recetas existentes.
+ * - Al guardar se parte del JSON ya almacenado: claves y secciones desconocidas (de
+ *   versiones futuras o metadatos como nombres o favoritos) se conservan tal cual.
+ * - "meta" es de uso interno (origen, migración) y no afecta al resultado.
+ */
+object RecipeCodec {
+
+    const val VERSION = 2
+
+    data class Decoded(val recipe: Recipe, val version: Int, val sanitized: Boolean)
+
+    fun parse(text: String): JSONObject? = try {
+        JSONObject(text)
+    } catch (_: JSONException) {
+        null
+    }
+
+    /** null si no es una receta v2 o posterior. */
+    fun decode(root: JSONObject): Decoded? {
+        val version = (root.opt("v") as? Number)?.toInt() ?: return null
+        if (version < VERSION) return null
+        var invalid = false
+        val neutral = Recipe()
+
+        fun float(section: String, key: String, fallback: Float): Float {
+            val s = root.optJSONObject(section) ?: return fallback
+            if (!s.has(key)) return fallback
+            val value = (s.opt(key) as? Number)?.toFloat()
+            if (value == null || value.isNaN() || value.isInfinite()) {
+                invalid = true
+                return fallback
+            }
+            return value
+        }
+
+        fun int(section: String, key: String, fallback: Int): Int {
+            val s = root.optJSONObject(section) ?: return fallback
+            if (!s.has(key)) return fallback
+            val value = s.opt(key) as? Number
+            if (value == null || value.toDouble() != value.toInt().toDouble()) {
+                invalid = true
+                return fallback
+            }
+            return value.toInt()
+        }
+
+        val geometry = root.optJSONObject("geometry")
+        val flip = when (val raw = geometry?.opt("flipH")) {
+            null -> false
+            is Boolean -> raw
+            else -> { invalid = true; false }
+        }
+        var crop = floatArrayOf(0f, 0f, 1f, 1f)
+        if (geometry != null && geometry.has("crop")) {
+            val array = geometry.optJSONArray("crop")
+            val values = array?.let { a -> (0 until a.length()).map { (a.opt(it) as? Number)?.toFloat() } }
+            if (values != null && values.size == 4 && values.all { it != null }) {
+                crop = values.map { it!! }.toFloatArray()
+            } else {
+                invalid = true
+            }
+        }
+
+        val recipe = Recipe(
+            brightness = float("light", "brightness", neutral.brightness),
+            contrast = float("light", "contrast", neutral.contrast),
+            shadows = float("light", "shadows", neutral.shadows),
+            saturation = float("color", "saturation", neutral.saturation),
+            warmth = float("color", "warmth", neutral.warmth),
+            effect = int("effects", "effect", neutral.effect),
+            vignette = float("effects", "vignette", neutral.vignette),
+            turns = int("geometry", "turns", neutral.turns),
+            flipHorizontal = flip,
+            cropL = crop[0], cropT = crop[1], cropR = crop[2], cropB = crop[3]
+        )
+        val (clean, changed) = recipe.sanitized()
+        return Decoded(clean, version, invalid || changed)
+    }
+
+    /**
+     * Escribe la receta sobre una copia de [base], conservando todo lo que no sea un
+     * ajuste conocido. El resultado siempre lleva "v": 2.
+     */
+    fun encode(recipe: Recipe, base: JSONObject? = null): JSONObject {
+        val root = if (base != null) JSONObject(base.toString()) else JSONObject()
+        val n = Recipe()
+        root.put("v", VERSION)
+
+        section(root, "light") {
+            number("brightness", recipe.brightness, n.brightness)
+            number("contrast", recipe.contrast, n.contrast)
+            number("shadows", recipe.shadows, n.shadows)
+        }
+        section(root, "color") {
+            number("saturation", recipe.saturation, n.saturation)
+            number("warmth", recipe.warmth, n.warmth)
+        }
+        section(root, "effects") {
+            if (recipe.effect != n.effect) put("effect", recipe.effect) else remove("effect")
+            number("vignette", recipe.vignette, n.vignette)
+        }
+        section(root, "geometry") {
+            val turns = normalizeTurns(recipe.turns)
+            if (turns != 0) put("turns", turns) else remove("turns")
+            if (recipe.flipHorizontal) put("flipH", true) else remove("flipH")
+            val full = recipe.cropL == 0f && recipe.cropT == 0f && recipe.cropR == 1f && recipe.cropB == 1f
+            if (full) remove("crop") else put(
+                "crop",
+                JSONArray().put(decimal(recipe.cropL)).put(decimal(recipe.cropT))
+                    .put(decimal(recipe.cropR)).put(decimal(recipe.cropB))
+            )
+        }
+        return root
+    }
+
+    private inline fun section(root: JSONObject, name: String, block: JSONObject.() -> Unit) {
+        val existing = root.optJSONObject(name)
+        val s = existing ?: JSONObject()
+        s.block()
+        if (s.length() == 0) root.remove(name) else root.put(name, s)
+    }
+
+    private fun JSONObject.number(key: String, value: Float, neutral: Float) {
+        if (value == neutral) remove(key) else put(key, decimal(value))
+    }
+
+    /** Texto más corto que reproduce el Float exacto: 1.04 y no 1.0399999618530273. */
+    private fun decimal(value: Float): BigDecimal = BigDecimal(value.toString())
+}

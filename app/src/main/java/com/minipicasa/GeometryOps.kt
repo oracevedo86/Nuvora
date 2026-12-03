@@ -28,6 +28,16 @@ data class Orientation(val turns: Int, val flipHorizontal: Boolean) {
         return px to py
     }
 
+    /** Orientación equivalente a aplicar esta y después [next]. */
+    fun then(next: Orientation): Orientation {
+        // giro·espejo = espejo·giro⁻¹: con espejo previo, los giros siguientes cambian de sentido.
+        val nextTurns = if (flipHorizontal) -next.turns else next.turns
+        return Orientation(normalizeTurns(turns + nextTurns), flipHorizontal xor next.flipHorizontal)
+    }
+
+    /** Orientación que deshace esta. */
+    fun inverse(): Orientation = if (flipHorizontal) this else Orientation(normalizeTurns(-turns), false)
+
     companion object {
         val Normal = Orientation(0, false)
 
