@@ -16,6 +16,7 @@ import java.io.File
  */
 object Golden {
     const val SET = "alpha-3.9"
+    private const val MAX_CHANGED_FRACTION = 0.005
 
     private val update = System.getProperty("nuvora.updateGoldens") == "true"
     private val outDir = File(System.getProperty("nuvora.goldenOut") ?: "build/golden-out", SET)
@@ -38,7 +39,8 @@ object Golden {
             writePng(File(diffDir, "$name-obtenido.png"), actual)
             return "$name: tamaño ${got.width}x${got.height}, se esperaba ${expected.width}x${expected.height}"
         }
-        var differing = 0
+        var outOfTolerance = 0
+        var changed = 0
         var maxDiff = 0
         for (i in expected.data.indices) {
             val p = expected.data[i]
@@ -48,12 +50,17 @@ object Golden {
                 val d = kotlin.math.abs(((p ushr shift) and 0xFF) - ((q ushr shift) and 0xFF))
                 if (d > pixelMax) pixelMax = d
             }
-            if (pixelMax > tolerance) differing++
+            if (pixelMax > 0) changed++
+            if (pixelMax > tolerance) outOfTolerance++
             if (pixelMax > maxDiff) maxDiff = pixelMax
         }
-        if (differing > 0) {
+        // La tolerancia cubre ruido de redondeo aislado, no un desplazamiento sistemático:
+        // si cambia más del 0,5 % de los píxeles, aunque sea en 1 nivel, es una regresión.
+        val maxChanged = expected.data.size * MAX_CHANGED_FRACTION
+        if (outOfTolerance > 0 || changed > maxChanged) {
             writePng(File(diffDir, "$name-obtenido.png"), actual)
-            return "$name: $differing píxeles fuera de tolerancia (máx. $maxDiff, tolerancia $tolerance)"
+            return "$name: $changed píxeles cambiados (máx. permitido ${maxChanged.toInt()}), " +
+                "$outOfTolerance fuera de tolerancia (diferencia máx. $maxDiff, tolerancia $tolerance)"
         }
         return null
     }
