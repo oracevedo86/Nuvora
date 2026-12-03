@@ -69,6 +69,62 @@ class RecipeStore(
         v2.edit().putString(key, RecipeCodec.encode(recipe, base).toString()).apply()
     }
 
+    enum class Reinterpretation { APPLIED, NOT_APPLICABLE, GEOMETRY_CHANGED }
+
+    /**
+     * Recupera una receta migrada cuya versión de origen se identificó mal.
+     *
+     * Recalcula el giro y el espejo a partir del texto heredado (meta.legacy) como si la
+     * hubiera creado [authoring]; con null se descarta la compensación. El recorte y los
+     * ajustes de color actuales se conservan. Si el giro o el espejo cambiaron después de
+     * migrar, no se toca nada (GEOMETRY_CHANGED) para no perder ediciones del usuario.
+     * Es reversible: se puede volver a llamar con la interpretación anterior.
+     */
+    fun reinterpretLegacyOrigin(uri: Uri, authoring: LegacyGeometry.Authoring?): Reinterpretation {
+        val key = uri.toString()
+        val stored = resolve(uri)
+        val json = stored.stored ?: return Reinterpretation.NOT_APPLICABLE
+        val meta = json.optJSONObject("meta") ?: return Reinterpretation.NOT_APPLICABLE
+        val legacyRecipe = meta.optString("legacy", "").takeIf { it.isNotEmpty() }
+            ?.let { LegacyRecipeFormat.decode(it) }?.recipe ?: return Reinterpretation.NOT_APPLICABLE
+        val previous = meta.optJSONObject("exifCompensation")
+        val exif = previous?.optInt("orientation", 0)?.takeIf { it == 5 || it == 7 }
+            ?: exifOrientationOf(uri)?.takeIf { it == 5 || it == 7 }
+            ?: return Reinterpretation.NOT_APPLICABLE
+
+        fun geometryFor(a: LegacyGeometry.Authoring?): Recipe =
+            a?.let { LegacyGeometry.compensate(legacyRecipe, LegacyGeometry.oldPreview(exif, it)!!) } ?: legacyRecipe
+
+        val currentAuthoring = previous?.optString("authoring")?.let { id ->
+            LegacyGeometry.Authoring.values().firstOrNull { it.id == id }
+        }
+        val expected = geometryFor(currentAuthoring)
+        val current = stored.recipe
+        if (normalizeTurns(current.turns) != normalizeTurns(expected.turns) || current.flipHorizontal != expected.flipHorizontal) {
+            return Reinterpretation.GEOMETRY_CHANGED
+        }
+        val target = geometryFor(authoring)
+        val updated = current.copy(turns = target.turns, flipHorizontal = target.flipHorizontal)
+        val out = RecipeCodec.encode(updated, json)
+        val newMeta = out.getJSONObject("meta")
+        if (authoring == null) {
+            newMeta.remove("exifCompensation")
+        } else {
+            newMeta.put(
+                "exifCompensation",
+                JSONObject()
+                    .put("orientation", exif)
+                    .put("authoring", authoring.id)
+                    .put("assumed", false)
+                    .put("previousTurns", legacyRecipe.turns)
+                    .put("previousFlipH", legacyRecipe.flipHorizontal)
+            )
+        }
+        newMeta.put("reinterpretedFrom", currentAuthoring?.id ?: "none")
+        v2.edit().putString(key, out.toString()).apply()
+        return Reinterpretation.APPLIED
+    }
+
     private fun resolve(uri: Uri): Resolved {
         val key = uri.toString()
         v2.getString(key, null)?.let { text ->
