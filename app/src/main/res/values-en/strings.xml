@@ -137,4 +137,12 @@
     <string name="studio_histogram">RGB histogram</string>
     <string name="studio_undo">Undo</string>
     <string name="studio_redo">Redo</string>
+    <string name="export_error_not_found">The original photo could not be found</string>
+    <string name="export_error_permission">Nuvora no longer has permission to read this photo</string>
+    <string name="export_error_unsupported">This photo format cannot be exported</string>
+    <string name="export_error_too_large">There is not enough memory to export this photo at full resolution. Try closing other apps or cropping it.</string>
+    <string name="export_error_memory">The phone ran out of memory during the export</string>
+    <string name="export_error_write">The copy could not be saved to the gallery</string>
+    <string name="export_error_storage_permission">To save copies on Android 8 and 9, Nuvora needs storage permission</string>
+    <string name="export_cancelled">Export cancelled</string>
 </resources>

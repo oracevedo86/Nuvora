@@ -2,41 +2,14 @@
 // Copyright (C) 2026 oracevedo86
 package com.minipicasa
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 
-fun saveBitmap(context: Context, bmp: Bitmap, quality: Int = 95): Boolean {
-    if (Build.VERSION.SDK_INT < 29) return false
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "Nuvora_${System.currentTimeMillis()}.jpg")
-        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nuvora")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
-    }
-    val resolver = context.contentResolver
-    val outputUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-    return try {
-        val ok = resolver.openOutputStream(outputUri)?.use {
-            bmp.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(50, 100), it)
-        } ?: false
-        if (!ok) throw RuntimeException("No se pudo escribir")
-        values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING, 0)
-        resolver.update(outputUri, values, null, null)
-        true
-    } catch (e: Exception) {
-        resolver.delete(outputUri, null, null)
-        false
-    }
-}
-
-// Decodifica la imagen completa y aplica la orientación EXIF sin reducir resolución.
+// Camino de carga de alpha 3.9: decodifica la foto completa y aplica la orientación EXIF.
+// La exportación ya no lo usa (ver Exporter.kt); se conserva para las pruebas que comparan
+// el resultado y el consumo de memoria con alpha 3.9.
 private fun loadOriginalBitmap(context: Context, uri: Uri): Bitmap? {
     val orientation = ExifOrientation.read(context, uri)
 
@@ -53,24 +26,4 @@ private fun loadOriginalBitmap(context: Context, uri: Uri): Bitmap? {
     val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
     if (oriented !== decoded) decoded.recycle()
     return oriented
-}
-
-// Exporta a resolución original. El procesamiento de color trabaja por filas
-// para limitar la memoria temporal; si el dispositivo no dispone de memoria,
-// se informa del fallo sin dejar una imagen parcial en la galería.
-fun saveEdited(context: Context, uri: Uri, recipe: Recipe, quality: Int = 95): Boolean {
-    var original: Bitmap? = null
-    var edited: Bitmap? = null
-    return try {
-        original = loadOriginalBitmap(context, uri) ?: return false
-        edited = applyRecipe(original!!, recipe, inPlaceColor = true)
-        saveBitmap(context, edited!!, quality)
-    } catch (_: OutOfMemoryError) {
-        false
-    } catch (_: Exception) {
-        false
-    } finally {
-        if (edited != null && edited !== original && !edited!!.isRecycled) edited!!.recycle()
-        if (original != null && !original!!.isRecycled) original!!.recycle()
-    }
 }
