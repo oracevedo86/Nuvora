@@ -105,6 +105,9 @@ fun CropScreen(uri: Uri, onDone: () -> Unit) {
             panelModifier.background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                HelpButton(HelpRegistry.Ids.CROP_RATIO, HelpRegistry.Ids.CROP_ROTATE_FLIP)
+            }
             val r = ratio
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 CropRatio(stringResource(R.string.crop_free), r == null, Modifier.weight(1f)) { ratio = null }

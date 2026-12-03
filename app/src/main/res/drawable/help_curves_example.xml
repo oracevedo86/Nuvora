@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ejemplo de la ayuda de curvas: diagonal neutra y curva en S suave. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path android:fillColor="#FF202026" android:pathData="M0,0h320v160h-320z" />
+    <path android:strokeColor="#33FFFFFF" android:strokeWidth="1"
+        android:pathData="M80,20 L80,140 M120,20 L120,140 M200,20 L200,140 M240,20 L240,140 M40,50 L280,50 M40,80 L280,80 M40,110 L280,110" />
+    <path android:strokeColor="#66FFFFFF" android:strokeWidth="1.5" android:pathData="M100,140 L220,20" />
+    <path android:strokeColor="#FFBFA6FF" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M100,140 C130,138 140,112 160,80 C180,48 190,22 220,20" />
+    <path android:fillColor="#FFBFA6FF" android:pathData="M130,124m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#FFBFA6FF" android:pathData="M190,36m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+</vector>

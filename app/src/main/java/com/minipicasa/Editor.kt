@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -224,7 +225,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
         AlertDialog(
             onDismissRequest = { exportDialog = false },
             title = { Text(stringResource(R.string.studio_export)) },
-            text = { SliderRow(stringResource(R.string.jpeg_quality), jpegQuality, 50f..100f) { jpegQuality = it } },
+            text = { SliderRow(stringResource(R.string.jpeg_quality), jpegQuality, 50f..100f, helpId = HelpRegistry.Ids.EXPORT_QUALITY) { jpegQuality = it } },
             confirmButton = {
                 Button(onClick = {
                     exportDialog = false
@@ -260,6 +261,13 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
             }, enabled = session.canRedo) {
                 Icon(Icons.Rounded.Redo, stringResource(R.string.studio_redo))
             }
+            // Índice de ayuda: todas las herramientas, también las que no tienen botón propio
+            // (retoque automático, histograma, comparar, deshacer).
+            var helpIndex by remember { mutableStateOf(false) }
+            IconButton(onClick = { helpIndex = true }) {
+                Icon(Icons.Rounded.HelpOutline, stringResource(R.string.help_index_title))
+            }
+            if (helpIndex) HelpIndexDialog { helpIndex = false }
             Button(onClick = { exportDialog = true }, enabled = !saving && original != null && recipePreview == null) {
                 Text(stringResource(if (saving) R.string.saving else R.string.studio_export))
             }
@@ -305,7 +313,13 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Column(m.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(colors.surface)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(categories[tab]), modifier = Modifier.weight(1f), color = colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(categories[tab]), color = colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        // Ayuda de la pestaña cuando la herramienta no tiene un control propio con ayuda.
+                        when (tab) {
+                            curvesTab -> HelpButton(HelpRegistry.Ids.CURVES)
+                            4 -> HelpButton(HelpRegistry.Ids.PRESETS)
+                        }
+                        Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
                             original?.let {
                                 commitRecipe(autoRecipe(it).asAutoEnhanceFor(recipe))
@@ -319,13 +333,13 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).alpha(categoryAlpha).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         when (tab) {
                             0 -> {
-                                SliderRow(stringResource(R.string.brightness), recipe.brightness, -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(brightness = it)); comparing = false }
-                                SliderRow(stringResource(R.string.contrast), ((recipe.contrast - 1f) * 200f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(contrast = 1f + it / 200f)); comparing = false }
-                                SliderRow(stringResource(R.string.shadows), recipe.shadows, -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(shadows = it)); comparing = false }
+                                SliderRow(stringResource(R.string.brightness), recipe.brightness, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.BRIGHTNESS) { adjust(recipe.copy(brightness = it)); comparing = false }
+                                SliderRow(stringResource(R.string.contrast), ((recipe.contrast - 1f) * 200f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.CONTRAST) { adjust(recipe.copy(contrast = 1f + it / 200f)); comparing = false }
+                                SliderRow(stringResource(R.string.shadows), recipe.shadows, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.SHADOWS) { adjust(recipe.copy(shadows = it)); comparing = false }
                             }
                             1 -> {
-                                SliderRow(stringResource(R.string.temperature), recipe.warmth, -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(warmth = it)); comparing = false }
-                                SliderRow(stringResource(R.string.saturation), ((recipe.saturation - 1f) * 100f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(saturation = 1f + it / 100f)); comparing = false }
+                                SliderRow(stringResource(R.string.temperature), recipe.warmth, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.TEMPERATURE) { adjust(recipe.copy(warmth = it)); comparing = false }
+                                SliderRow(stringResource(R.string.saturation), ((recipe.saturation - 1f) * 100f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.SATURATION) { adjust(recipe.copy(saturation = 1f + it / 100f)); comparing = false }
                             }
                             curvesTab -> {
                                 CurvesPanel(
@@ -337,7 +351,10 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 )
                             }
                             3 -> {
-                                Text(stringResource(R.string.color_effect), color = colors.onSurface)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.color_effect), color = colors.onSurface)
+                                    HelpButton(HelpRegistry.Ids.EFFECTS)
+                                }
                                 val currentEffectBase = recipe.copy(effect = 0)
                                 // Las miniaturas no se regeneran en cada paso del slider de viñeta, sólo al soltarlo.
                                 var effectBase by remember { mutableStateOf(currentEffectBase) }
@@ -376,7 +393,7 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                         }
                                     }
                                 }
-                                SliderRow(stringResource(R.string.vignette), recipe.vignette, 0f..100f, onFinished = { finishAdjustment() }) { adjust(recipe.copy(vignette = it)); comparing = false }
+                                SliderRow(stringResource(R.string.vignette), recipe.vignette, 0f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.VIGNETTE) { adjust(recipe.copy(vignette = it)); comparing = false }
                             }
                             4 -> {
                         val presets = RecipePresets.all.map {

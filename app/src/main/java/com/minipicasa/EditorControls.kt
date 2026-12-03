@@ -95,6 +95,7 @@ fun SliderRow(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onFinished: (() -> Unit)? = null,
+    helpId: String? = null,
     onChange: (Float) -> Unit
 ) {
     val neutralValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
@@ -113,7 +114,10 @@ fun SliderRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                if (helpId != null) HelpButton(helpId)
+            }
             Text(displayValue, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp,
                 modifier = Modifier.pointerInput(neutralValue) {
                     detectTapGestures(onDoubleTap = {

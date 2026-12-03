@@ -224,7 +224,10 @@ fun WallpaperStudio(uri: Uri, recipe: Recipe, onClose: () -> Unit) {
             }
         }
 
-        Text(stringResource(R.string.framing), color = colors.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.framing), color = colors.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            HelpButton(HelpRegistry.Ids.WALLPAPER)
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant).selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             WallpaperSegment(stringResource(R.string.fill), fill, Modifier.weight(1f).height(42.dp)) {
                 fill = true
