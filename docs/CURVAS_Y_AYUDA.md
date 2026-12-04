@@ -39,8 +39,17 @@ Nueva pestaña "Curvas" entre Color y Efectos:
 - canales RGB, Rojo, Verde y Azul (un punto junto al nombre indica que el canal está modificado);
 - tocar añade un punto sobre la curva; arrastrar lo mueve (arrastrar fuera de un punto crea uno);
   tocar dos veces lo quita;
-- histograma del canal, calculado de la previsualización cuando no hay un gesto en curso;
-- "Restablecer canal" y "Restablecer curvas".
+- histograma del canal de la **entrada de la etapa de curvas**: la imagen con el resto de
+  ajustes pero sin curvas, efecto ni viñeta (`Recipe.curvesInput()`), calculado sobre la versión
+  reducida. Coincide con el eje horizontal del gráfico y no cambia al mover la curva (antes se
+  calculaba sobre la imagen ya editada y se deformaba tras cada ajuste);
+- "Restablecer canal" y "Restablecer curvas";
+- margen interior de 14 dp en el gráfico: los puntos (0,0) y (1,1) se ven completos y se pueden
+  tomar aunque el dedo quede un poco fuera (`curveCoordinates` limita al borde);
+- la pestaña no se desplaza: el gráfico se ajusta al alto disponible (máximo 360 dp) para que el
+  selector, la ayuda y los botones queden a la vista y un arrastre vertical mueva la curva y no el
+  panel. Sólo si el alto disponible es menor de 300 dp (p. ej. teléfono en horizontal) el panel se
+  desplaza con un gráfico de 240 dp.
 
 Arrastrar es un paso de deshacer al soltar; añadir, quitar y restablecer son pasos puntuales.
 Durante el arrastre la previsualización usa la versión reducida, como con los sliders.

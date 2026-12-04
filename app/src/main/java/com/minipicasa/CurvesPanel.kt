@@ -8,13 +8,16 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,11 +60,11 @@ fun CurvesPanel(
     onAdjust: (Curves) -> Unit,
     onFinished: () -> Unit,
     onCommit: (Curves) -> Unit,
+    modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     var channel by remember { mutableStateOf(CurveChannel.MASTER) }
-    val latestCurves by rememberUpdatedState(curves)
     val curve = curves.get(channel)
     val channelColor = when (channel) {
         CurveChannel.MASTER -> colors.primary
@@ -75,10 +78,8 @@ fun CurvesPanel(
         CurveChannel.GREEN to stringResource(R.string.curves_green),
         CurveChannel.BLUE to stringResource(R.string.curves_blue)
     )
-    val graphDescription = stringResource(R.string.curves_graph_description, labels.getValue(channel))
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        header()
+    val selector: @Composable () -> Unit = {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant).selectableGroup().padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -100,112 +101,15 @@ fun CurvesPanel(
                 }
             }
         }
-
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            var dragIndex by remember(channel) { mutableStateOf<Int?>(null) }
-            Canvas(
-                Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
-                    .clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant)
-                    .semantics { contentDescription = graphDescription }
-                    .pointerInput(channel) {
-                        fun norm(o: Offset) = (o.x / size.width).coerceIn(0f, 1f) to (1f - o.y / size.height).coerceIn(0f, 1f)
-                        detectTapGestures(
-                            onTap = { pos ->
-                                val (x, y) = norm(pos)
-                                val c = latestCurves.get(channel)
-                                if (CurveEditing.nearest(c, x, y, 0.06f) == null) {
-                                    CurveEditing.add(c, x)?.let { (added, _) -> onCommit(latestCurves.with(channel, added)) }
-                                }
-                            },
-                            onDoubleTap = { pos ->
-                                val (x, y) = norm(pos)
-                                val c = latestCurves.get(channel)
-                                CurveEditing.nearest(c, x, y, 0.06f)?.let { i ->
-                                    onCommit(latestCurves.with(channel, CurveEditing.remove(c, i)))
-                                }
-                            }
-                        )
-                    }
-                    .pointerInput(channel) {
-                        fun norm(o: Offset) = (o.x / size.width).coerceIn(0f, 1f) to (1f - o.y / size.height).coerceIn(0f, 1f)
-                        // El gesto trabaja sobre su propia copia: el estado de la pantalla tarda un
-                        // fotograma en actualizarse y no debe mover otro punto entretanto.
-                        var base: Curves? = null
-                        var working: ToneCurve? = null
-                        detectDragGestures(
-                            onDragStart = { pos ->
-                                val (x, y) = norm(pos)
-                                val start = latestCurves
-                                val c = start.get(channel)
-                                val near = CurveEditing.nearest(c, x, y, 0.08f)
-                                if (near != null) {
-                                    base = start; working = c; dragIndex = near
-                                } else {
-                                    CurveEditing.add(c, x)?.let { (added, i) ->
-                                        base = start; working = added; dragIndex = i
-                                        onAdjust(start.with(channel, added))
-                                    }
-                                }
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val i = dragIndex ?: return@detectDragGestures
-                                val c = working ?: return@detectDragGestures
-                                val b = base ?: return@detectDragGestures
-                                val (x, y) = norm(change.position)
-                                val moved = CurveEditing.move(c, i, x, y)
-                                working = moved
-                                onAdjust(b.with(channel, moved))
-                            },
-                            onDragEnd = { dragIndex = null; base = null; working = null; onFinished() },
-                            onDragCancel = { dragIndex = null; base = null; working = null; onFinished() }
-                        )
-                    }
-            ) {
-                val w = size.width
-                val h = size.height
-                val grid = colors.onSurfaceVariant.copy(alpha = 0.18f)
-                for (k in 1..3) {
-                    drawLine(grid, Offset(w * k / 4f, 0f), Offset(w * k / 4f, h), 1.dp.toPx())
-                    drawLine(grid, Offset(0f, h * k / 4f), Offset(w, h * k / 4f), 1.dp.toPx())
-                }
-                // Histograma del canal (maestro: promedio de los tres).
-                histogram?.let { hist ->
-                    val bins = IntArray(256) { i ->
-                        when (channel) {
-                            CurveChannel.MASTER -> (hist[0][i] + hist[1][i] + hist[2][i]) / 3
-                            CurveChannel.RED -> hist[0][i]
-                            CurveChannel.GREEN -> hist[1][i]
-                            CurveChannel.BLUE -> hist[2][i]
-                        }
-                    }
-                    val peak = (bins.maxOrNull() ?: 0).coerceAtLeast(1).toFloat()
-                    val path = Path().apply {
-                        moveTo(0f, h)
-                        for (i in 0..255) lineTo(w * i / 255f, h - h * 0.9f * bins[i] / peak)
-                        lineTo(w, h)
-                        close()
-                    }
-                    drawPath(path, channelColor.copy(alpha = 0.18f))
-                }
-                drawLine(grid, Offset(0f, h), Offset(w, 0f), 1.dp.toPx())
-                val path = Path()
-                for (i in 0..128) {
-                    val x = i / 128f
-                    val px = x * w
-                    val py = h - curve.evaluate(x) * h
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                }
-                drawPath(path, channelColor, style = Stroke(width = 2.5.dp.toPx()))
-                curve.points.forEachIndexed { i, p ->
-                    val center = Offset(p.x * w, h - p.y * h)
-                    val r = if (i == dragIndex) 9.dp.toPx() else 6.dp.toPx()
-                    drawCircle(colors.surface, r + 2.dp.toPx(), center)
-                    drawCircle(channelColor, r, center)
-                }
-            }
-        }
-
+    }
+    val graph: @Composable (Modifier) -> Unit = { m ->
+        CurveGraph(
+            curves = curves, channel = channel, channelColor = channelColor, histogram = histogram,
+            description = stringResource(R.string.curves_graph_description, labels.getValue(channel)),
+            onAdjust = onAdjust, onFinished = onFinished, onCommit = onCommit, modifier = m
+        )
+    }
+    val footer: @Composable () -> Unit = {
         Text(stringResource(R.string.curves_hint), color = colors.onSurfaceVariant, fontSize = 11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { onCommit(curves.with(channel, ToneCurve.Identity)) }, enabled = !curve.isIdentity, modifier = Modifier.weight(1f)) {
@@ -216,7 +120,180 @@ fun CurvesPanel(
             }
         }
     }
+
+    // El gráfico se ajusta al alto disponible para que el panel no tenga que desplazarse
+    // (un arrastre vertical debe mover la curva, no el panel). Sólo si no cabe un gráfico
+    // utilizable (o el contenedor no limita el alto) se recurre al desplazamiento.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val fits = constraints.hasBoundedHeight && maxHeight >= CURVES_PANEL_MIN_HEIGHT
+        if (fits) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                header()
+                selector()
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    graph(Modifier.size(minOf(maxWidth, maxHeight, CURVES_GRAPH_MAX_SIDE)))
+                }
+                footer()
+            }
+        } else {
+            val side = minOf(maxWidth, CURVES_GRAPH_MAX_SIDE, CURVES_GRAPH_FALLBACK_SIDE)
+            Column(
+                Modifier.fillMaxWidth().then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                header()
+                selector()
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { graph(Modifier.size(side)) }
+                footer()
+            }
+        }
+    }
 }
+
+private val CURVES_GRAPH_MAX_SIDE = 360.dp
+private val CURVES_GRAPH_FALLBACK_SIDE = 240.dp
+/** Por debajo de este alto el gráfico quedaría demasiado pequeño para editarlo con el dedo. */
+private val CURVES_PANEL_MIN_HEIGHT = 300.dp
+/** Margen interior: los puntos de los extremos (0,0) y (1,1) se dibujan y se tocan completos. */
+private val CURVES_GRAPH_INSET = 14.dp
+
+@Composable
+private fun CurveGraph(
+    curves: Curves,
+    channel: CurveChannel,
+    channelColor: Color,
+    histogram: Array<IntArray>?,
+    description: String,
+    onAdjust: (Curves) -> Unit,
+    onFinished: () -> Unit,
+    onCommit: (Curves) -> Unit,
+    modifier: Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val latestCurves by rememberUpdatedState(curves)
+    val curve = curves.get(channel)
+    var dragIndex by remember(channel) { mutableStateOf<Int?>(null) }
+    Canvas(
+        modifier
+            .clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant)
+            .semantics { contentDescription = description }
+            .pointerInput(channel) {
+                val inset = CURVES_GRAPH_INSET.toPx()
+                fun norm(o: Offset) = curveCoordinates(o, size.width.toFloat(), size.height.toFloat(), inset)
+                detectTapGestures(
+                    onTap = { pos ->
+                        val (x, y) = norm(pos)
+                        val c = latestCurves.get(channel)
+                        if (CurveEditing.nearest(c, x, y, 0.06f) == null) {
+                            CurveEditing.add(c, x)?.let { (added, _) -> onCommit(latestCurves.with(channel, added)) }
+                        }
+                    },
+                    onDoubleTap = { pos ->
+                        val (x, y) = norm(pos)
+                        val c = latestCurves.get(channel)
+                        CurveEditing.nearest(c, x, y, 0.06f)?.let { i ->
+                            onCommit(latestCurves.with(channel, CurveEditing.remove(c, i)))
+                        }
+                    }
+                )
+            }
+            .pointerInput(channel) {
+                val inset = CURVES_GRAPH_INSET.toPx()
+                fun norm(o: Offset) = curveCoordinates(o, size.width.toFloat(), size.height.toFloat(), inset)
+                // El gesto trabaja sobre su propia copia: el estado de la pantalla tarda un
+                // fotograma en actualizarse y no debe mover otro punto entretanto.
+                var base: Curves? = null
+                var working: ToneCurve? = null
+                detectDragGestures(
+                    onDragStart = { pos ->
+                        val (x, y) = norm(pos)
+                        val start = latestCurves
+                        val c = start.get(channel)
+                        val near = CurveEditing.nearest(c, x, y, 0.08f)
+                        if (near != null) {
+                            base = start; working = c; dragIndex = near
+                        } else {
+                            CurveEditing.add(c, x)?.let { (added, i) ->
+                                base = start; working = added; dragIndex = i
+                                onAdjust(start.with(channel, added))
+                            }
+                        }
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val i = dragIndex ?: return@detectDragGestures
+                        val c = working ?: return@detectDragGestures
+                        val b = base ?: return@detectDragGestures
+                        val (x, y) = norm(change.position)
+                        val moved = CurveEditing.move(c, i, x, y)
+                        working = moved
+                        onAdjust(b.with(channel, moved))
+                    },
+                    onDragEnd = { dragIndex = null; base = null; working = null; onFinished() },
+                    onDragCancel = { dragIndex = null; base = null; working = null; onFinished() }
+                )
+            }
+    ) {
+        val inset = CURVES_GRAPH_INSET.toPx()
+        val left = inset
+        val top = inset
+        val w = size.width - 2 * inset
+        val h = size.height - 2 * inset
+        val bottom = top + h
+        fun px(x: Float) = left + x * w
+        fun py(y: Float) = bottom - y * h
+        val grid = colors.onSurfaceVariant.copy(alpha = 0.18f)
+        for (k in 0..4) {
+            drawLine(grid, Offset(px(k / 4f), top), Offset(px(k / 4f), bottom), 1.dp.toPx())
+            drawLine(grid, Offset(left, py(k / 4f)), Offset(left + w, py(k / 4f)), 1.dp.toPx())
+        }
+        // Histograma del canal (maestro: promedio de los tres), de la imagen antes de las curvas.
+        histogram?.let { hist ->
+            val bins = IntArray(256) { i ->
+                when (channel) {
+                    CurveChannel.MASTER -> (hist[0][i] + hist[1][i] + hist[2][i]) / 3
+                    CurveChannel.RED -> hist[0][i]
+                    CurveChannel.GREEN -> hist[1][i]
+                    CurveChannel.BLUE -> hist[2][i]
+                }
+            }
+            val peak = (bins.maxOrNull() ?: 0).coerceAtLeast(1).toFloat()
+            val path = Path().apply {
+                moveTo(left, bottom)
+                for (i in 0..255) lineTo(px(i / 255f), bottom - h * 0.9f * bins[i] / peak)
+                lineTo(left + w, bottom)
+                close()
+            }
+            drawPath(path, channelColor.copy(alpha = 0.18f))
+        }
+        drawLine(grid, Offset(px(0f), py(0f)), Offset(px(1f), py(1f)), 1.dp.toPx())
+        val path = Path()
+        for (i in 0..128) {
+            val x = i / 128f
+            if (i == 0) path.moveTo(px(x), py(curve.evaluate(x))) else path.lineTo(px(x), py(curve.evaluate(x)))
+        }
+        drawPath(path, channelColor, style = Stroke(width = 2.5.dp.toPx()))
+        curve.points.forEachIndexed { i, p ->
+            val center = Offset(px(p.x), py(p.y))
+            val r = if (i == dragIndex) 9.dp.toPx() else 6.dp.toPx()
+            drawCircle(colors.surface, r + 2.dp.toPx(), center)
+            drawCircle(channelColor, r, center)
+        }
+    }
+}
+
+/**
+ * Convierte una posición del gráfico (px) a coordenadas de la curva (0..1, y hacia arriba),
+ * descontando el margen interior. Fuera del área útil se limita al borde.
+ */
+internal fun curveCoordinates(o: Offset, width: Float, height: Float, inset: Float): Pair<Float, Float> {
+    val w = (width - 2 * inset).coerceAtLeast(1f)
+    val h = (height - 2 * inset).coerceAtLeast(1f)
+    return ((o.x - inset) / w).coerceIn(0f, 1f) to (1f - (o.y - inset) / h).coerceIn(0f, 1f)
+}
+
+/** Receta cuyo resultado es la entrada de la etapa de curvas (las curvas, efecto y viñeta van después). */
+fun Recipe.curvesInput(): Recipe = copy(curves = Curves.Identity, effect = 0, vignette = 0f)
 
 /** Histograma RGB (256 valores por canal) muestreando una de cada dos filas y columnas. */
 fun computeHistogram(bitmap: android.graphics.Bitmap, check: () -> Unit = {}): Array<IntArray> {

@@ -39,6 +39,7 @@ Trabajos del workflow `Tests`:
 | `CurvesTest` | Curvas: pasa por los puntos, sin sobreoscilaciones (300 curvas aleatorias), monotonía, tablas LUT, composición maestra + canal, saneado y edición de puntos. Sin Android. |
 | `CurvesEngineTest` | Curvas en el motor: cada canal es su tabla, bypass exacto, blanco y negro neutro, exportación igual a previsualización y 5 referencias visuales. |
 | `RecipeCodecCurvesTest` | Curvas en el formato v2: ida y vuelta, neutras omitidas, recetas antiguas, saneado. |
+| `CurvesPanelGeometryTest` | Panel de curvas: margen interior (extremos al alcance del dedo) y receta del histograma independiente de las curvas. Sin Android. |
 | `RecipeAdvancedPreservationTest` | Presets y retoque automático conservan geometría y curvas; curvas en deshacer/rehacer. |
 | `HelpRegistryTest` | Ayuda: identificadores estables, textos en español e inglés, ejemplos visuales. |
 | `TranslationsTest` | Español e inglés tienen exactamente las mismas claves de texto. |

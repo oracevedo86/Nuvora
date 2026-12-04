@@ -213,13 +213,24 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     val categories = listOf(R.string.studio_light, R.string.studio_color, R.string.studio_curves, R.string.menu_effects, R.string.menu_recipes)
     val categoryIcons = listOf(Icons.Rounded.WbSunny, Icons.Rounded.Palette, Icons.Rounded.ShowChart, Icons.Rounded.AutoAwesome, Icons.Rounded.Collections)
     val curvesTab = 2
-    // Histograma para el editor de curvas: de la previsualización, no durante un gesto.
+    // Histograma para el editor de curvas: el de la entrada de la etapa de curvas (la imagen
+    // con el resto de ajustes, pero sin curvas, efecto ni viñeta). Así coincide con el eje
+    // horizontal del gráfico y no se deforma mientras se edita la curva. Se calcula sobre la
+    // versión reducida y sólo cambia cuando cambian los ajustes que van antes de las curvas.
     var curvesHistogram by remember { mutableStateOf<Array<IntArray>?>(null) }
-    LaunchedEffect(tab == curvesTab, preview, gestureActive) {
-        if (tab != curvesTab || gestureActive) return@LaunchedEffect
-        val image = preview ?: return@LaunchedEffect
+    val curvesInput = (recipePreview ?: recipe).curvesInput()
+    LaunchedEffect(tab == curvesTab, original, draft, curvesInput) {
+        if (tab != curvesTab) return@LaunchedEffect
+        val src = draft ?: original ?: return@LaunchedEffect
         val job = coroutineContext[Job]
-        curvesHistogram = withContext(Dispatchers.Default) { computeHistogram(image.asAndroidBitmap()) { job?.ensureActive() } }
+        curvesHistogram = withContext(Dispatchers.Default) {
+            val rendered = applyRecipe(src, curvesInput, cancellationCheck = { job?.ensureActive() })
+            try {
+                computeHistogram(rendered) { job?.ensureActive() }
+            } finally {
+                if (rendered !== src && !rendered.isRecycled) rendered.recycle()
+            }
+        }
     }
     if (exportDialog) {
         AlertDialog(
@@ -330,7 +341,10 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                         IconButton(onClick = { onWallpaper(recipe) }, enabled = recipePreview == null) { Icon(Icons.Rounded.Wallpaper, stringResource(R.string.wallpaper), tint = colors.onSurfaceVariant) }
                     }
                     HorizontalDivider(color = colors.outline.copy(alpha = 0.2f))
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).alpha(categoryAlpha).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Curvas no se desplaza: su panel se ajusta al alto disponible y así un arrastre
+                    // vertical sobre el gráfico nunca mueve el panel.
+                    val controlsScroll = rememberScrollState()
+                    Column(Modifier.weight(1f).fillMaxWidth().then(if (tab == curvesTab) Modifier else Modifier.verticalScroll(controlsScroll)).alpha(categoryAlpha).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         when (tab) {
                             0 -> {
                                 SliderRow(stringResource(R.string.brightness), recipe.brightness, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.BRIGHTNESS) { adjust(recipe.copy(brightness = it)); comparing = false }
@@ -347,7 +361,8 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                     histogram = curvesHistogram,
                                     onAdjust = { adjust(recipe.copy(curves = it)); comparing = false },
                                     onFinished = { finishAdjustment() },
-                                    onCommit = { commitRecipe(recipe.copy(curves = it)); comparing = false }
+                                    onCommit = { commitRecipe(recipe.copy(curves = it)); comparing = false },
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                             3 -> {
