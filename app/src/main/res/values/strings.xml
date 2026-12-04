@@ -175,7 +175,7 @@
     <string name="help_saturation_body">Controla la intensidad de los colores. Al mínimo, la foto queda en blanco y negro.</string>
     <string name="help_saturation_tip">Para retratos, no subas mucho la saturación: la piel se ve anaranjada antes que el resto.</string>
     <string name="help_curves_title">Curvas RGB</string>
-    <string name="help_curves_body">Cambian cada tono de la foto según una curva: la parte izquierda son las sombras y la derecha las luces. RGB afecta a todo; Rojo, Verde y Azul, a cada color por separado.</string>
+    <string name="help_curves_body">Cambian cada tono de la foto según una curva: la parte izquierda son las sombras y la derecha las luces. RGB afecta a todo; Rojo, Verde y Azul, a cada color por separado. Toca el gráfico para añadir un punto, arrástralo para moverlo y tócalo dos veces para quitarlo.</string>
     <string name="help_curves_tip">Una curva en forma de S suave da contraste sin perder detalle. Subir el punto inferior izquierdo da un aspecto desvanecido.</string>
     <string name="help_effects_title">Efecto de color</string>
     <string name="help_effects_body">Convierte la foto a sepia o a blanco y negro, conservando tus demás ajustes.</string>

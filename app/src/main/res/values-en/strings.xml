@@ -175,7 +175,7 @@
     <string name="help_saturation_body">Controls how intense the colours are. At the minimum, the photo becomes black and white.</string>
     <string name="help_saturation_tip">For portraits, don\'t push saturation too far: skin turns orange before anything else.</string>
     <string name="help_curves_title">RGB curves</string>
-    <string name="help_curves_body">Remap every tone of the photo along a curve: the left side is shadows and the right side highlights. RGB affects everything; Red, Green and Blue affect each colour separately.</string>
+    <string name="help_curves_body">Remap every tone of the photo along a curve: the left side is shadows and the right side highlights. RGB affects everything; Red, Green and Blue affect each colour separately. Tap the graph to add a point, drag it to move it and double-tap it to remove it.</string>
     <string name="help_curves_tip">A gentle S-shaped curve adds contrast without losing detail. Raising the bottom-left point gives a faded look.</string>
     <string name="help_effects_title">Colour effect</string>
     <string name="help_effects_body">Turns the photo sepia or black and white while keeping your other adjustments.</string>

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -79,25 +83,31 @@ fun CurvesPanel(
         CurveChannel.BLUE to stringResource(R.string.curves_blue)
     )
 
-    val selector: @Composable () -> Unit = {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant).selectableGroup().padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+    val chip: @Composable (CurveChannel, Modifier, androidx.compose.ui.unit.Dp) -> Unit = { c, m, chipHeight ->
+        val selected = c == channel
+        Box(
+            m.height(chipHeight).clip(RoundedCornerShape(9.dp))
+                .background(if (selected) colors.primary.copy(alpha = 0.18f) else Color.Transparent)
+                .selectable(selected = selected, role = Role.RadioButton) { channel = c },
+            contentAlignment = Alignment.Center
         ) {
-            for (c in CurveChannel.values()) {
-                val selected = c == channel
-                Box(
-                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) colors.primary.copy(alpha = 0.18f) else Color.Transparent)
-                        .selectable(selected = selected, role = Role.RadioButton) { channel = c },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val modified = !curves.get(c).isIdentity
-                    Text(
-                        labels.getValue(c) + if (modified) " •" else "",
-                        color = if (selected) colors.primary else colors.onSurfaceVariant,
-                        fontSize = 12.sp, maxLines = 1
-                    )
+            val modified = !curves.get(c).isIdentity
+            Text(
+                labels.getValue(c) + if (modified) " •" else "",
+                color = if (selected) colors.primary else colors.onSurfaceVariant,
+                fontSize = 12.sp, maxLines = 1
+            )
+        }
+    }
+    // Selector de canal: en una fila de cuatro o, junto al gráfico, en una cuadrícula de 2 × 2.
+    val selector: @Composable (Int) -> Unit = { perRow ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant).selectableGroup().padding(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            for (row in CurveChannel.values().toList().chunked(perRow)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (c in row) chip(c, Modifier.weight(1f), if (perRow < 4) 36.dp else 40.dp)
                 }
             }
         }
@@ -109,42 +119,68 @@ fun CurvesPanel(
             onAdjust = onAdjust, onFinished = onFinished, onCommit = onCommit, modifier = m
         )
     }
-    val footer: @Composable () -> Unit = {
-        Text(stringResource(R.string.curves_hint), color = colors.onSurfaceVariant, fontSize = 11.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onCommit(curves.with(channel, ToneCurve.Identity)) }, enabled = !curve.isIdentity, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.curves_reset_channel), maxLines = 1)
-            }
-            TextButton(onClick = { onCommit(Curves.Identity) }, enabled = !curves.isIdentity, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.curves_reset_all), maxLines = 1)
-            }
+    val compactText = 13.sp
+    val resetChannel: @Composable (Modifier, Boolean) -> Unit = { m, compact ->
+        TextButton(onClick = { onCommit(curves.with(channel, ToneCurve.Identity)) }, enabled = !curve.isIdentity, modifier = m) {
+            Text(stringResource(R.string.curves_reset_channel), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) compactText else TextUnit.Unspecified)
+        }
+    }
+    val resetAll: @Composable (Modifier, Boolean) -> Unit = { m, compact ->
+        TextButton(onClick = { onCommit(Curves.Identity) }, enabled = !curves.isIdentity, modifier = m) {
+            Text(stringResource(R.string.curves_reset_all), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (compact) compactText else TextUnit.Unspecified)
         }
     }
 
-    // El gráfico se ajusta al alto disponible para que el panel no tenga que desplazarse
-    // (un arrastre vertical debe mover la curva, no el panel). Sólo si no cabe un gráfico
-    // utilizable (o el contenedor no limita el alto) se recurre al desplazamiento.
+    // El panel nunca debería desplazarse (un arrastre vertical debe mover la curva, no el
+    // panel), así que la distribución se elige según el espacio disponible:
+    // - vertical: selector, gráfico, instrucciones y botones, si hay alto suficiente;
+    // - lateral: gráfico a la izquierda y canales y botones a la derecha, cuando el alto es
+    //   poco (teléfono en vertical con la foto arriba) pero sobra ancho;
+    // - con desplazamiento, sólo si no cabe un gráfico utilizable de ninguna de las dos formas.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val fits = constraints.hasBoundedHeight && maxHeight >= CURVES_PANEL_MIN_HEIGHT
-        if (fits) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val bounded = constraints.hasBoundedHeight
+        val verticalSide = if (bounded) minOf(maxWidth, maxHeight - CURVES_VERTICAL_CHROME, CURVES_GRAPH_MAX_SIDE) else 0.dp
+        val sideBySide = if (bounded) minOf(maxHeight, maxWidth - CURVES_SIDE_COLUMN, CURVES_GRAPH_MAX_SIDE) else 0.dp
+        when {
+            bounded && verticalSide >= CURVES_GRAPH_MIN_SIDE -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 header()
-                selector()
+                selector(4)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     graph(Modifier.size(minOf(maxWidth, maxHeight, CURVES_GRAPH_MAX_SIDE)))
                 }
-                footer()
+                Text(stringResource(R.string.curves_hint), color = colors.onSurfaceVariant, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    resetChannel(Modifier.weight(1f), false); resetAll(Modifier.weight(1f), false)
+                }
             }
-        } else {
-            val side = minOf(maxWidth, CURVES_GRAPH_MAX_SIDE, CURVES_GRAPH_FALLBACK_SIDE)
-            Column(
-                Modifier.fillMaxWidth().then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            bounded && sideBySide >= CURVES_GRAPH_SIDE_MIN -> Column(Modifier.fillMaxSize()) {
                 header()
-                selector()
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { graph(Modifier.size(side)) }
-                footer()
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        graph(Modifier.size(minOf(maxWidth, maxHeight, CURVES_GRAPH_MAX_SIDE)))
+                    }
+                    Column(Modifier.width(CURVES_SIDE_COLUMN - 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        selector(2)
+                        // Junto al gráfico: a todo el ancho de la columna y con texto algo menor.
+                        resetChannel(Modifier.fillMaxWidth(), true)
+                        resetAll(Modifier.fillMaxWidth(), true)
+                    }
+                }
+            }
+            else -> {
+                val side = minOf(maxWidth, CURVES_GRAPH_MAX_SIDE, CURVES_GRAPH_FALLBACK_SIDE)
+                Column(
+                    Modifier.fillMaxWidth().then(if (bounded) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    header()
+                    selector(4)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { graph(Modifier.size(side)) }
+                    Text(stringResource(R.string.curves_hint), color = colors.onSurfaceVariant, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        resetChannel(Modifier.weight(1f), false); resetAll(Modifier.weight(1f), false)
+                    }
+                }
             }
         }
     }
@@ -152,8 +188,14 @@ fun CurvesPanel(
 
 private val CURVES_GRAPH_MAX_SIDE = 360.dp
 private val CURVES_GRAPH_FALLBACK_SIDE = 240.dp
-/** Por debajo de este alto el gráfico quedaría demasiado pequeño para editarlo con el dedo. */
-private val CURVES_PANEL_MIN_HEIGHT = 300.dp
+/** Lado mínimo del gráfico en la distribución vertical. */
+private val CURVES_GRAPH_MIN_SIDE = 200.dp
+/** Lado mínimo del gráfico junto a la columna de controles (por debajo, se desplaza). */
+private val CURVES_GRAPH_SIDE_MIN = 140.dp
+/** Alto que ocupan selector, instrucciones y botones en la distribución vertical. */
+private val CURVES_VERTICAL_CHROME = 170.dp
+/** Ancho de la columna de canales y botones en la distribución lateral (incluye el espacio). */
+private val CURVES_SIDE_COLUMN = 164.dp
 /** Margen interior: los puntos de los extremos (0,0) y (1,1) se dibujan y se tocan completos. */
 private val CURVES_GRAPH_INSET = 14.dp
 

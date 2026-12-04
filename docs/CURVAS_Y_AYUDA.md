@@ -46,10 +46,14 @@ Nueva pestaña "Curvas" entre Color y Efectos:
 - "Restablecer canal" y "Restablecer curvas";
 - margen interior de 14 dp en el gráfico: los puntos (0,0) y (1,1) se ven completos y se pueden
   tomar aunque el dedo quede un poco fuera (`curveCoordinates` limita al borde);
-- la pestaña no se desplaza: el gráfico se ajusta al alto disponible (máximo 360 dp) para que el
-  selector, la ayuda y los botones queden a la vista y un arrastre vertical mueva la curva y no el
-  panel. Sólo si el alto disponible es menor de 300 dp (p. ej. teléfono en horizontal) el panel se
-  desplaza con un gráfico de 240 dp.
+- la pestaña no se desplaza (un arrastre vertical mueve la curva, no el panel). La distribución
+  se elige según el espacio disponible:
+  - **vertical** (selector, gráfico de hasta 360 dp, instrucciones y botones) si el gráfico puede
+    medir al menos 200 dp;
+  - **lateral** (gráfico a la izquierda; canales en 2 × 2 y botones a la derecha) cuando falta alto,
+    como en un teléfono en vertical con la foto arriba (unos 220 dp de panel en la prueba). Aquí no
+    se muestran las instrucciones; están también en la ayuda de Curvas;
+  - con desplazamiento sólo si el gráfico no alcanzaría 140 dp de ninguna de las dos formas.
 
 Arrastrar es un paso de deshacer al soltar; añadir, quitar y restablecer son pasos puntuales.
 Durante el arrastre la previsualización usa la versión reducida, como con los sliders.
