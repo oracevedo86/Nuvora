@@ -5,6 +5,7 @@ on:
     branches:
       - develop/nuvora-2.0
       - 'alpha4/**'
+      - 'alpha5/**'
   pull_request:
     branches:
       - develop/nuvora-2.0
