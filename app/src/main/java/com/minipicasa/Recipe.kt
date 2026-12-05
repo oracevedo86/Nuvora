@@ -19,14 +19,19 @@ data class Recipe(
     val cropR: Float = 1f,
     val cropB: Float = 1f,
     val flipHorizontal: Boolean = false,
-    val curves: Curves = Curves.Identity  // curvas RGB (Alpha 4); neutras por defecto
+    val curves: Curves = Curves.Identity, // curvas RGB (Alpha 4); neutras por defecto
+    val hsl: HslMix = HslMix.Identity      // mezcla HSL por color (Alpha 5); neutra por defecto
 ) {
-    /** Mismo texto que alpha 3.9 cuando las curvas son neutras (lo usan referencias de prueba y registros). */
+    /**
+     * Mismo texto que alpha 3.9 cuando las curvas y la mezcla HSL son neutras (lo usan
+     * referencias de prueba y registros).
+     */
     override fun toString(): String {
         val base = "Recipe(brightness=$brightness, contrast=$contrast, saturation=$saturation, warmth=$warmth, " +
             "shadows=$shadows, effect=$effect, vignette=$vignette, turns=$turns, cropL=$cropL, cropT=$cropT, " +
             "cropR=$cropR, cropB=$cropB, flipHorizontal=$flipHorizontal"
-        return if (curves.isIdentity) "$base)" else "$base, curves=$curves)"
+        val withCurves = if (curves.isIdentity) base else "$base, curves=$curves"
+        return if (hsl.isIdentity) "$withCurves)" else "$withCurves, hsl=$hsl)"
     }
 }
 

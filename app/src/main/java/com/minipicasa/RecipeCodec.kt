@@ -17,6 +17,7 @@ import java.math.BigDecimal
  *  "effects":{"effect":1,"vignette":8},
  *  "geometry":{"turns":1,"flipH":true,"crop":[0.1,0.2,0.9,0.8]},
  *  "curves":{"master":[[0,0],[0.25,0.2],[0.75,0.82],[1,1]],"r":[[0,0.05],[1,1]]},
+ *  "hsl":{"orange":{"h":-10,"s":25},"blue":{"l":-30}},
  *  "meta":{...}}
  * ```
  *
@@ -119,7 +120,23 @@ object RecipeCodec {
             }
         }
 
-        val (clean, changed) = recipe.copy(curves = curves).sanitized()
+        var hsl = HslMix.Identity
+        root.optJSONObject("hsl")?.let { section ->
+            for (color in HslColor.values()) {
+                if (!section.has(color.id)) continue
+                val entry = section.optJSONObject(color.id)
+                if (entry == null) { invalid = true; continue }
+                fun component(key: String): Float {
+                    if (!entry.has(key)) return 0f
+                    val value = (entry.opt(key) as? Number)?.toFloat()
+                    if (value == null || value.isNaN() || value.isInfinite()) { invalid = true; return 0f }
+                    return value
+                }
+                hsl = hsl.with(color, HslAdjust(component("h"), component("s"), component("l")))
+            }
+        }
+
+        val (clean, changed) = recipe.copy(curves = curves, hsl = hsl).sanitized()
         return Decoded(clean, version, invalid || changed)
     }
 
@@ -165,6 +182,18 @@ object RecipeCodec {
                         for (p in curve.points) put(JSONArray().put(decimal(p.x)).put(decimal(p.y)))
                     }
                 )
+            }
+        }
+        section(root, "hsl") {
+            for (color in HslColor.values()) {
+                val adj = recipe.hsl[color]
+                if (adj.isNeutral) remove(color.id) else {
+                    val entry = optJSONObject(color.id) ?: JSONObject()
+                    entry.number("h", adj.hue, 0f)
+                    entry.number("s", adj.saturation, 0f)
+                    entry.number("l", adj.luminance, 0f)
+                    put(color.id, entry)
+                }
             }
         }
         return root

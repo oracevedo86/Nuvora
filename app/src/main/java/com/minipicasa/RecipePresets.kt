@@ -28,15 +28,15 @@ object RecipePresets {
     )
 }
 
-/** Ajustes manuales que se conservan al aplicar un preset o el retoque automático: geometría y curvas. */
+/** Ajustes manuales que se conservan al aplicar un preset o el retoque automático: geometría, curvas y HSL. */
 fun Recipe.preservedAdvanced(): Recipe =
-    Recipe(turns = turns, cropL = cropL, cropT = cropT, cropR = cropR, cropB = cropB, flipHorizontal = flipHorizontal, curves = curves)
+    Recipe(turns = turns, cropL = cropL, cropT = cropT, cropR = cropR, cropB = cropB, flipHorizontal = flipHorizontal, curves = curves, hsl = hsl)
 
-/** Este preset aplicado sobre [current]: sus ajustes de luz, color y efectos; la geometría y las curvas de [current]. */
+/** Este preset aplicado sobre [current]: sus ajustes de luz, color y efectos; la geometría, las curvas y el HSL de [current]. */
 fun Recipe.asPresetFor(current: Recipe): Recipe = copy(
     turns = current.turns, cropL = current.cropL, cropT = current.cropT, cropR = current.cropR, cropB = current.cropB,
-    flipHorizontal = current.flipHorizontal, curves = current.curves
+    flipHorizontal = current.flipHorizontal, curves = current.curves, hsl = current.hsl
 )
 
-/** Resultado del retoque automático sobre [current]: conserva geometría, efecto, viñeta y curvas. */
+/** Resultado del retoque automático sobre [current]: conserva geometría, efecto, viñeta, curvas y HSL. */
 fun Recipe.asAutoEnhanceFor(current: Recipe): Recipe = asPresetFor(current).copy(effect = current.effect, vignette = current.vignette)

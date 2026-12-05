@@ -76,7 +76,8 @@ fun Recipe.sanitized(): Pair<Recipe, Boolean> {
         turns = turnsOk,
         cropL = l, cropT = t, cropR = r, cropB = b,
         flipHorizontal = flipHorizontal,
-        curves = curves.sanitizedCurves().also { if (it != curves) changed = true }
+        curves = curves.sanitizedCurves().also { if (it != curves) changed = true },
+        hsl = hsl.sanitizedHsl().also { if (it != hsl) changed = true }
     )
     return result to changed
 }
@@ -140,3 +141,10 @@ private fun Curves.sanitizedCurves(): Curves = Curves(
     ToneCurve.sanitized(green.points).first,
     ToneCurve.sanitized(blue.points).first
 )
+
+/** Valores finitos entre −100 y +100; lo inválido pasa a 0 (neutro). */
+private fun HslMix.sanitizedHsl(): HslMix = HslMix(adjustments.map { a ->
+    fun clean(v: Float) = if (v.isNaN() || v.isInfinite()) 0f else v.coerceIn(HslAdjust.MIN, HslAdjust.MAX)
+    val fixed = HslAdjust(clean(a.hue), clean(a.saturation), clean(a.luminance))
+    if (fixed == a) a else fixed
+})

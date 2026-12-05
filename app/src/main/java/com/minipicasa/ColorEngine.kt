@@ -35,6 +35,9 @@ fun applyColor(
         val maxD = sqrt(cx * cx + cy * cy).let { if (it == 0f) 1f else it }
         // Curvas RGB (Alpha 4): tablas de 256 valores; null si son neutras (sin coste).
         val curves = recipe.curves.luts()
+        // Mezcla HSL (Alpha 5): tabla por tono; null si es neutra (sin coste).
+        val hsl = recipe.hsl.table()
+        val hslOut = FloatArray(3)
 
         for (y in 0 until height) {
             cancellationCheck?.invoke()
@@ -57,6 +60,11 @@ fun applyColor(
                     nr = (nr + 38f * w).coerceIn(0f, 255f)
                     ng = (ng + 7f * w).coerceIn(0f, 255f)
                     nb = (nb - 30f * w).coerceIn(0f, 255f)
+                }
+                // HSL: después de la temperatura y antes de las curvas. La pertenencia a los
+                // rangos se calcula del color que llega aquí; grises y tonos sin ajuste no cambian.
+                if (hsl != null && hsl.apply(nr, ng, nb, hslOut)) {
+                    nr = hslOut[0]; ng = hslOut[1]; nb = hslOut[2]
                 }
                 if (curves != null) {
                     nr = curves.red[(nr + 0.5f).toInt().coerceIn(0, 255)].toFloat()
