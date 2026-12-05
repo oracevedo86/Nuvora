@@ -132,6 +132,8 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
     var jpegQuality by remember(uri) { mutableFloatStateOf(95f) }
     var saving by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) }
+    // Pestaña Color: Global (temperatura y saturación) o Mezcla HSL.
+    var colorMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ColorMode.GLOBAL) }
     var comparing by remember(uri) { mutableStateOf(false) }
     var recipePreview by remember { mutableStateOf<Recipe?>(null) }
     var recipePreviewName by remember { mutableStateOf<String?>(null) }
@@ -352,8 +354,25 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                 SliderRow(stringResource(R.string.shadows), recipe.shadows, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.SHADOWS) { adjust(recipe.copy(shadows = it)); comparing = false }
                             }
                             1 -> {
-                                SliderRow(stringResource(R.string.temperature), recipe.warmth, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.TEMPERATURE) { adjust(recipe.copy(warmth = it)); comparing = false }
-                                SliderRow(stringResource(R.string.saturation), ((recipe.saturation - 1f) * 100f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.SATURATION) { adjust(recipe.copy(saturation = 1f + it / 100f)); comparing = false }
+                                val hslLabel = stringResource(R.string.color_mode_hsl) + if (recipe.hsl.isIdentity) "" else " •"
+                                SegmentedSelector(
+                                    options = listOf(stringResource(R.string.color_mode_global), hslLabel),
+                                    selected = colorMode.ordinal,
+                                    onSelect = { colorMode = ColorMode.values()[it] },
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                                when (colorMode) {
+                                    ColorMode.GLOBAL -> {
+                                        SliderRow(stringResource(R.string.temperature), recipe.warmth, -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.TEMPERATURE) { adjust(recipe.copy(warmth = it)); comparing = false }
+                                        SliderRow(stringResource(R.string.saturation), ((recipe.saturation - 1f) * 100f).coerceIn(-100f, 100f), -100f..100f, onFinished = { finishAdjustment() }, helpId = HelpRegistry.Ids.SATURATION) { adjust(recipe.copy(saturation = 1f + it / 100f)); comparing = false }
+                                    }
+                                    ColorMode.HSL -> HslPanel(
+                                        mix = recipe.hsl,
+                                        onAdjust = { adjust(recipe.copy(hsl = it)); comparing = false },
+                                        onFinished = { finishAdjustment() },
+                                        onCommit = { commitRecipe(recipe.copy(hsl = it)); comparing = false }
+                                    )
+                                }
                             }
                             curvesTab -> {
                                 CurvesPanel(

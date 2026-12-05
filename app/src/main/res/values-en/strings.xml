@@ -210,4 +210,33 @@
     <string name="help_wallpaper_title">Wallpaper framing</string>
     <string name="help_wallpaper_body">Fill covers the whole screen by cropping the excess; Fit shows the entire photo with bands. Pinch and drag to frame it.</string>
     <string name="help_wallpaper_tip">Keep the important part in the centre: icons and the clock cover parts of the screen.</string>
+    <!-- HSL mix (Alpha 5) -->
+    <string name="color_mode_global">Global</string>
+    <string name="color_mode_hsl">HSL mix</string>
+    <string name="hsl_red">Red</string>
+    <string name="hsl_orange">Orange</string>
+    <string name="hsl_yellow">Yellow</string>
+    <string name="hsl_green">Green</string>
+    <string name="hsl_aqua">Aqua</string>
+    <string name="hsl_blue">Blue</string>
+    <string name="hsl_purple">Purple</string>
+    <string name="hsl_magenta">Magenta</string>
+    <string name="hsl_modified">modified</string>
+    <string name="hsl_hue">Hue</string>
+    <string name="hsl_saturation">Saturation</string>
+    <string name="hsl_luminance">Luminance</string>
+    <string name="hsl_reset_color">Reset colour</string>
+    <string name="hsl_reset_all">Reset HSL</string>
+    <string name="help_hsl_title">HSL mix</string>
+    <string name="help_hsl_body">Adjust each family of colours on its own: pick a circle (red, orange, yellow, green, aqua, blue, purple or magenta) and change its hue, saturation or luminance. Neighbouring colours change gradually and greys, whites and blacks are left untouched.</string>
+    <string name="help_hsl_tip">For a richer sky, lower the luminance of blue and raise its saturation a little. Skin tones sit mostly in orange: move it gently.</string>
+    <string name="help_hsl_hue_title">Hue (HSL)</string>
+    <string name="help_hsl_hue_body">Shifts the chosen colour towards its neighbours, by up to about 30°: for example, green towards yellow or towards aqua. It does not change brightness.</string>
+    <string name="help_hsl_hue_tip">Moving green towards yellow gives foliage a more autumnal look.</string>
+    <string name="help_hsl_saturation_title">Saturation (HSL)</string>
+    <string name="help_hsl_saturation_body">Makes the chosen colour more vivid or more muted without affecting the others. At −100 that colour turns grey.</string>
+    <string name="help_hsl_saturation_tip">Slightly lowering the saturation of orange softens reddened or heavily tanned skin.</string>
+    <string name="help_hsl_luminance_title">Luminance (HSL)</string>
+    <string name="help_hsl_luminance_body">Lightens or darkens only the tones of the chosen colour. It also shapes the black and white effect: it decides how light each colour becomes in grey.</string>
+    <string name="help_hsl_luminance_tip">In black and white, darkening blue makes the sky stand out against the clouds.</string>
 </resources>

@@ -25,6 +25,8 @@ class HelpRegistryTest {
     /** Identificadores publicados: cambiarlos rompería enlaces y "ayudas vistas". */
     private val stableIds = listOf(
         "light.brightness", "light.contrast", "light.shadows", "color.temperature", "color.saturation",
+        // Alpha 5: mezcla HSL (temas nuevos; los anteriores no cambian de identificador).
+        "color.hsl", "color.hsl.hue", "color.hsl.saturation", "color.hsl.luminance",
         "curves", "effects.color", "effects.vignette", "recipes.presets", "tools.auto_enhance",
         "tools.histogram", "tools.compare", "tools.undo_redo", "crop.ratio", "crop.rotate_flip",
         "export.quality", "wallpaper.framing"
@@ -48,6 +50,7 @@ class HelpRegistryTest {
         val t = texts()
         for ((title, body, tip) in t) assertTrue(title.isNotBlank() && body.length > 20 && tip.length > 20)
         assertEquals("Curvas RGB", context.getString(HelpRegistry.get(HelpRegistry.Ids.CURVES)!!.title))
+        assertEquals("Mezcla HSL", context.getString(HelpRegistry.get(HelpRegistry.Ids.HSL)!!.title))
         assertEquals("Consejo", context.getString(R.string.help_tip_label))
     }
 
@@ -57,6 +60,7 @@ class HelpRegistryTest {
         val t = texts()
         for ((title, body, tip) in t) assertTrue(title.isNotBlank() && body.length > 20 && tip.length > 20)
         assertEquals("RGB curves", context.getString(HelpRegistry.get(HelpRegistry.Ids.CURVES)!!.title))
+        assertEquals("HSL mix", context.getString(HelpRegistry.get(HelpRegistry.Ids.HSL)!!.title))
         assertNotEquals("Consejo", context.getString(R.string.help_tip_label))
     }
 

@@ -210,4 +210,33 @@
     <string name="help_wallpaper_title">Encuadre del fondo</string>
     <string name="help_wallpaper_body">Rellenar cubre toda la pantalla recortando lo que sobra; Ajustar muestra la foto entera con bandas. Pellizca y arrastra para encuadrar.</string>
     <string name="help_wallpaper_tip">Deja lo importante en el centro: los iconos y el reloj tapan partes de la pantalla.</string>
+    <!-- Mezcla HSL (Alpha 5) -->
+    <string name="color_mode_global">Global</string>
+    <string name="color_mode_hsl">Mezcla HSL</string>
+    <string name="hsl_red">Rojo</string>
+    <string name="hsl_orange">Naranja</string>
+    <string name="hsl_yellow">Amarillo</string>
+    <string name="hsl_green">Verde</string>
+    <string name="hsl_aqua">Aguamarina</string>
+    <string name="hsl_blue">Azul</string>
+    <string name="hsl_purple">Púrpura</string>
+    <string name="hsl_magenta">Magenta</string>
+    <string name="hsl_modified">modificado</string>
+    <string name="hsl_hue">Tono</string>
+    <string name="hsl_saturation">Saturación</string>
+    <string name="hsl_luminance">Luminosidad</string>
+    <string name="hsl_reset_color">Restablecer color</string>
+    <string name="hsl_reset_all">Restablecer HSL</string>
+    <string name="help_hsl_title">Mezcla HSL</string>
+    <string name="help_hsl_body">Ajusta cada familia de colores por separado: elige un círculo (rojo, naranja, amarillo, verde, aguamarina, azul, púrpura o magenta) y mueve su tono, saturación o luminosidad. Los colores vecinos cambian de forma gradual y los grises, blancos y negros no se tocan.</string>
+    <string name="help_hsl_tip">Para un cielo más intenso, baja la luminosidad del azul y sube un poco su saturación. Las pieles están sobre todo en el naranja: muévelo con suavidad.</string>
+    <string name="help_hsl_hue_title">Tono (HSL)</string>
+    <string name="help_hsl_hue_body">Desplaza el color elegido hacia sus vecinos, hasta unos 30°: por ejemplo, el verde hacia el amarillo o hacia el aguamarina. No cambia la luminosidad.</string>
+    <string name="help_hsl_hue_tip">Mover el verde hacia el amarillo da a la vegetación un aspecto más otoñal.</string>
+    <string name="help_hsl_saturation_title">Saturación (HSL)</string>
+    <string name="help_hsl_saturation_body">Hace el color elegido más intenso o más apagado, sin afectar a los demás. En −100 ese color queda en gris.</string>
+    <string name="help_hsl_saturation_tip">Bajar un poco la saturación del naranja suaviza pieles enrojecidas o muy bronceadas.</string>
+    <string name="help_hsl_luminance_title">Luminosidad (HSL)</string>
+    <string name="help_hsl_luminance_body">Aclara u oscurece sólo los tonos del color elegido. También influye en el efecto blanco y negro: decide qué tan claro queda cada color en gris.</string>
+    <string name="help_hsl_luminance_tip">En blanco y negro, oscurecer el azul hace que el cielo destaque más sobre las nubes.</string>
 </resources>
