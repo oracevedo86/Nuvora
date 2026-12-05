@@ -136,14 +136,15 @@ class RecipeStoreTest {
 
     @Test
     fun versionFuturaSeRespaldaAntesDeSobrescribir() {
-        val future = "{\"v\":3,\"light\":{\"brightness\":10},\"hsl\":{\"red\":{\"h\":5}},\"name\":\"Mi receta\"}"
+        // Desde Alpha 5 "hsl" es una sección conocida; se usa "texture" (futura) como desconocida.
+        val future = "{\"v\":3,\"light\":{\"brightness\":10},\"texture\":{\"clarity\":5},\"name\":\"Mi receta\"}"
         v2.edit().putString(uri.toString(), future).commit()
         assertEquals(Recipe(brightness = 10f), store().load(uri))
         store().save(uri, Recipe(brightness = 20f))
         assertEquals(future, prefs(RecipeStore.PREFS_BACKUP).getString(uri.toString(), null))
         val saved = stored()!!
         assertEquals("Mi receta", saved.getString("name"))
-        assertTrue(saved.has("hsl"))
+        assertTrue(saved.has("texture"))
     }
 
     @Test

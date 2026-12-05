@@ -81,11 +81,12 @@ class RecipeCodecTest {
 
     @Test
     fun versionFuturaSeLeeYSeConservaLoDesconocido() {
-        val json = JSONObject("{\"v\":5,\"light\":{\"brightness\":10},\"hsl\":{\"red\":{\"h\":5}}}")
+        // Desde Alpha 5 "hsl" es una sección conocida; se usa "texture" (futura) como desconocida.
+        val json = JSONObject("{\"v\":5,\"light\":{\"brightness\":10},\"texture\":{\"clarity\":5}}")
         val d = RecipeCodec.decode(json)!!
         assertEquals(5, d.version)
         assertEquals(Recipe(brightness = 10f), d.recipe)
-        assertTrue(RecipeCodec.encode(d.recipe, json).has("hsl"))
+        assertTrue(RecipeCodec.encode(d.recipe, json).has("texture"))
     }
 
     @Test
