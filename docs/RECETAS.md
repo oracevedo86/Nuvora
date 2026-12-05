@@ -37,6 +37,8 @@ que ya no aparecen (pueden estar en almacenamiento externo o sin permiso tempora
 - `meta` es de uso interno y no afecta al resultado.
 - `curves` (entrega 6): `{"master":[[x,y],…],"r":…,"g":…,"b":…}`, puntos de 0 a 1, sólo los
   canales no neutros. Ver `CURVAS_Y_AYUDA.md`.
+- `hsl` (Alpha 5): `{"orange":{"h":-10,"s":25},"blue":{"l":-30}}`, valores de −100 a 100,
+  sólo los colores y componentes distintos de 0. Ver `HSL.md`.
 
 Nota: en el código actual las recetas no tienen nombre ni favorito. El formato está preparado
 para conservarlos cuando existan.

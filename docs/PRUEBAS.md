@@ -10,7 +10,7 @@ JUnit 4 y Robolectric con gráficos nativos, sin emulador ni dispositivo.
 ```
 
 El workflow `Tests` las ejecuta en cada push a `develop/nuvora-2.0` y a las ramas
-`alpha4/**`, y en cada pull request hacia `develop/nuvora-2.0`. `Build APK`
+`alpha4/**` y `alpha5/**`, y en cada pull request hacia `develop/nuvora-2.0`. `Build APK`
 también las ejecuta antes de compilar.
 
 Trabajos del workflow `Tests`:
@@ -40,6 +40,9 @@ Trabajos del workflow `Tests`:
 | `CurvesEngineTest` | Curvas en el motor: cada canal es su tabla, bypass exacto, blanco y negro neutro, exportación igual a previsualización y 5 referencias visuales. |
 | `RecipeCodecCurvesTest` | Curvas en el formato v2: ida y vuelta, neutras omitidas, recetas antiguas, saneado. |
 | `CurvesPanelGeometryTest` | Panel de curvas: margen interior (extremos al alcance del dedo) y receta del histograma independiente de las curvas. Sin Android. |
+| `HslTest` | Mezcla HSL: pesos que suman 1, continuidad (también al cruzar 360°), grises intactos, luma conservada con tono y saturación, gama sin recortes, pieles, bypass. Sin Android. |
+| `HslEngineTest` | HSL en el motor: neutro idéntico bit a bit, grises intactos, posición (temperatura → HSL → curvas), blanco y negro, exportación y Wallpaper Studio iguales a la previsualización, 5 referencias visuales. |
+| `HslRecipeTest` | HSL en recetas v2: ida y vuelta, neutro omitido, claves desconocidas, saneado, presets y retoque automático, deshacer/rehacer, almacén. |
 | `RecipeAdvancedPreservationTest` | Presets y retoque automático conservan geometría y curvas; curvas en deshacer/rehacer. |
 | `HelpRegistryTest` | Ayuda: identificadores estables, textos en español e inglés, ejemplos visuales. |
 | `TranslationsTest` | Español e inglés tienen exactamente las mismas claves de texto. |
@@ -66,7 +69,20 @@ Exportan fotos sintéticas de hasta 48 MP, comprueban MediaStore o Pictures/Nuvo
 metadatos, la cancelación y miden el pico del montón nativo (Logcat: `NuvoraMemory`).
 Resultados: `docs/EXPORTACION.md`.
 
-## Cambios intencionados en pruebas existentes (entrega 6)
+`HslPerformanceInstrumentedTest` (Alpha 5) mide el tiempo de la etapa de color con HSL neutro,
+un color y ocho (720 px, 1280 px, 12 MP) y una exportación de 48 MP con HSL activo y neutro
+(Logcat: `NuvoraPerf`). Resultados: `docs/HSL.md`.
+
+## Cambios intencionados en pruebas existentes
+
+### Alpha 5 (HSL)
+
+| Prueba | Cambio | Motivo |
+| --- | --- | --- |
+| `RecipeCodecTest.versionFuturaSeLeeYSeConservaLoDesconocido`, `RecipeStoreTest.versionFuturaSeRespaldaAntesDeSobrescribir` | La sección futura de ejemplo pasa de `hsl` a `texture`. | `hsl` es ahora una sección conocida (se lee y se aplica); la regla probada no cambia. |
+| `HelpRegistryTest.identificadoresEstablesYUnicos` | Se añaden los 4 temas de HSL a la lista. | Temas nuevos; los anteriores conservan su identificador. |
+
+### Entrega 6
 
 | Prueba | Cambio | Motivo |
 | --- | --- | --- |
@@ -77,7 +93,8 @@ Resultados: `docs/EXPORTACION.md`.
 Están en `app/src/test/resources/golden/alpha-3.9/` y se generaron con el código de
 `v2.0-alpha.3.9` (commit `cfd6ece`) a partir de imágenes sintéticas, sin fotos personales.
 Las 5 de curvas (`curvas_*.png`, entrega 6) se generaron con el código de la entrega 6; al
-hacerlo, las 36 anteriores salieron idénticas byte a byte.
+hacerlo, las 36 anteriores salieron idénticas byte a byte. Las 5 de HSL (`hsl_*.png`, Alpha 5)
+se generaron con el código de Alpha 5; las 41 anteriores salieron idénticas byte a byte.
 
 Un cambio intencionado del render obliga a regenerarlas y revisarlas:
 

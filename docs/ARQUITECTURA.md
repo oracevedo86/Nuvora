@@ -1,4 +1,4 @@
-# Arquitectura de Nuvora 2.0 (Alpha 4)
+# Arquitectura de Nuvora 2.0 (Alpha 4 y Alpha 5)
 
 Un solo módulo Android (`app`), paquete `com.minipicasa`. Las piezas sin Android se prueban
 en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
@@ -10,6 +10,7 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | Modelo | `Recipe.kt` | `Recipe` y su matriz de color | No¹ |
 | | `RecipePresets.kt` | Los 7 presets del editor | No¹ |
 | | `Curves.kt` | Curvas RGB: interpolación monótona, LUT, edición de puntos | No |
+| | `Hsl.kt` | Mezcla HSL: rangos, tabla por tono, ajuste por píxel (Alpha 5) | No |
 | | `HelpRegistry.kt` | Temas de ayuda contextual | No¹ |
 | | `GeometryOps.kt` | `Orientation` (8 orientaciones), botones de giro y espejo | No |
 | | `ExportPlanner.kt` | Plan de exportación por regiones y memoria prevista | No |
@@ -30,6 +31,7 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | Estado | `EditorSession.kt` | Receta, deshacer/rehacer, gestos, guardado | No² |
 | Interfaz | `Editor.kt`, `EditorControls.kt` | Pantalla del editor y `SliderRow` | Sí |
 | | `CurvesPanel.kt` | Editor de curvas e histograma compartido | Sí |
+| | `HslPanel.kt` | Selector Global / Mezcla HSL y panel HSL | Sí |
 | | `HelpUi.kt` | Botón, ficha e índice de ayuda | Sí |
 | | `CropScreen.kt` | Pantalla de recorte | Sí |
 | | `PhotoViewer.kt`, `PhotoDetails.kt` | Visor y consultas a MediaStore | Sí |
@@ -62,6 +64,11 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
    escriben lo pendiente en el momento.
 4. Exportar lanza `Exporter.start` en el ámbito del proceso: el resultado llega como mensaje
    aunque el editor ya esté cerrado.
+
+## Orden del motor de color
+
+`sombras → matriz (brillo, contraste, saturación) → temperatura → HSL → curvas → efecto → viñeta`.
+HSL y curvas tienen bypass: si son neutros, la etapa no existe. Ver `HSL.md`.
 
 ## Mapas de bits
 

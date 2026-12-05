@@ -1,6 +1,6 @@
-# Riesgos pendientes de Alpha 4
+# Riesgos pendientes de Alpha 4 y Alpha 5
 
-Actualizado en la entrega 6. Cada riesgo indica cómo se cerraría.
+Actualizado en Alpha 5 (HSL). Cada riesgo indica cómo se cerraría.
 
 ## Antes de publicar Alpha 4 (bloqueantes)
 
@@ -19,10 +19,22 @@ Actualizado en la entrega 6. Cada riesgo indica cómo se cerraría.
 | Recetas escritas por compilaciones de prueba de la entrega 2 | Se tratarían como recetas de alpha 3.9. Sólo afecta a teléfonos donde se instalaron esas compilaciones. | Ninguno, salvo que se detecte. |
 | Previsualización a mayor resolución | En teléfonos Full HD pasa de 900 a ~1440 px: más nítida, pero cada render final al soltar el slider tarda más (~2,5 veces). Durante el arrastre se usa 720 px. | Medir en el teléfono del usuario; ajustar `PreviewResolution`. |
 | Detalles de la foto | Ahora se consultan en segundo plano: al abrir el diálogo puede verse "No disponible" durante un instante. | Aceptable; revisar si se nota. |
-| Gestos del editor de curvas | Probados en un teléfono (Oppo, tema Graphite): arrastrar, crear, quitar y restablecer funcionan. Corregidos tras esa prueba: extremos recortados e histograma deformado (confirmado en el teléfono). El panel aún se desplazaba porque el alto disponible (~220 dp) quedaba bajo el umbral; ahora usa la distribución lateral. Falta confirmarla en el teléfono y probar en tablet y en horizontal. | Prueba manual en teléfono y tablet. |
+| Gestos del editor de curvas | Probados en un teléfono (Oppo, tema Graphite): arrastrar, crear, quitar y restablecer funcionan; extremos visibles, histograma estable y distribución lateral sin desplazamiento confirmados en el teléfono. | Probar en tablet y con el teléfono en horizontal. |
 | Barra inferior del editor con 5 pestañas | En teléfonos estrechos o con texto grande, las etiquetas pueden recortarse. | Revisar en el diseño definitivo. |
 | Textos de ayuda | Redactados como primera versión; pendientes de revisión de contenido didáctico. | Revisión de ChatGPT y del usuario en la etapa de diseño. |
 | Curvas y cuantización | La etapa de curvas redondea cada canal a 0..255 antes de los efectos. Sólo con curvas activas; invisible en la práctica. | Ninguno salvo que se detecte banding. |
 | Rama `alpha4/tmp-prueba-negativa` | El entorno de trabajo no puede borrar ramas. | Borrarla manualmente. |
 | Acciones de GitHub con Node 20 | Avisos de obsolescencia. | Actualizar versiones de acciones cuando haya alternativas estables. |
 | Maven Central (HTTP 429) | Mitigado con reintentos. | Caché compartida entre workflows. |
+
+## Alpha 5: mezcla HSL
+
+| Riesgo | Situación | Siguiente paso |
+| --- | --- | --- |
+| Interfaz HSL sin probar en un teléfono | Selector segmentado, ocho círculos de 36 dp (algo menos que los 48 dp recomendados para tocar), tres sliders y botones en la pestaña Color, que se desplaza. | Prueba en el teléfono (Graphite y Adaptive), tablet y horizontal. |
+| Rendimiento en teléfono | Medido en emuladores x86 (ver `HSL.md`): con HSL activo, +48–57 % en la etapa de color a 1280 px y +40 % en la exportación de 48 MP; sin cambio de memoria. Con HSL neutro no hay coste. | Medir en el teléfono; si el render al soltar el slider se nota lento, procesar filas en paralelo o reducir la previsualización durante el gesto. |
+| Rotación de tono no perceptual | La rotación se hace en el plano de crominancia (YCbCr sin escalar), no en un espacio perceptual: ±100 desplaza unos 26–28° en vez de exactamente 30°, y no todos los colores giran lo mismo. | Aceptable; revisar si se ven diferencias entre colores. |
+| Pieles | Están sobre todo en el naranja (y algo en rojo y amarillo): ajustes fuertes de esos colores cambian las pieles. Las transiciones son suaves y la luminosidad se mantiene (probado). | Mencionado en la ayuda; revisión visual con fotos reales. |
+| Blanco y negro | HSL va antes del efecto: la luminosidad (y también el tono y la saturación) por color cambian el gris resultante. Es intencionado (mezcla de canales). | Ninguno; documentado en la ayuda. |
+| Volver a una versión anterior | Alpha 4 conserva la sección `hsl` de una receta al guardarla, pero no la aplica: la foto se vería sin los ajustes HSL. | Ninguno, salvo que se distribuyan ambas versiones a la vez. |
+| Textos de ayuda de HSL | Primera versión. | Revisión en la etapa de diseño. |
