@@ -79,10 +79,16 @@ jobs:
         if: steps.mode.outputs.update == 'true'
         run: |
           (cd app/build/golden-out && find . -type f | sort | xargs sha256sum)
-          echo "-----BEGIN GOLDENS-----"
-          tar -C app/build/golden-out --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - . | base64 -w 0
-          echo
-          echo "-----END GOLDENS-----"
+          # Sólo las referencias que difieren de las versionadas, en líneas cortas (las líneas
+          # muy largas no siempre llegan completas al registro).
+          changed=$(cd app/build/golden-out && find . -type f | sort | while read -r f; do
+            cmp -s "$f" "../../src/test/resources/golden/$f" || echo "$f"; done)
+          echo "Referencias distintas de las versionadas:"; echo "${changed:-ninguna}"
+          if [ -n "$changed" ]; then
+            echo "-----BEGIN GOLDENS-----"
+            (cd app/build/golden-out && tar --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - $changed) | base64 -w 120
+            echo "-----END GOLDENS-----"
+          fi
 
       - name: Upload test report
         if: always()
@@ -99,8 +105,7 @@ jobs:
           cat app/build/ui-screens/resumen.txt 2>/dev/null || echo "Sin capturas"
           if [ -d app/build/ui-screens/previews ]; then
             echo "-----BEGIN UI PREVIEWS-----"
-            tar -C app/build/ui-screens/previews --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - . | base64 -w 0
-            echo
+            tar -C app/build/ui-screens/previews --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - . | base64 -w 120
             echo "-----END UI PREVIEWS-----"
           fi
 
