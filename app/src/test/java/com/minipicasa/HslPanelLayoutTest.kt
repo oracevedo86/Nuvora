@@ -85,7 +85,10 @@ class HslPanelLayoutTest {
 
     /** Abre el editor en Color → Mezcla HSL, comprueba los selectores y guarda la captura. */
     private fun openHsl(name: String, appearance: Int, fontScale: Float = 1f): Result {
-        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        // Mismo tema que la app tras el arranque (postSplashScreenTheme): sin barra de acción.
+        val c = Robolectric.buildActivity(ComponentActivity::class.java)
+        c.get().setTheme(android.R.style.Theme_Material_NoActionBar)
+        c.setup()
         controller = c
         val activity = c.get()
         val uri = samplePhoto(activity)
@@ -122,9 +125,10 @@ class HslPanelLayoutTest {
         val bottomBar = compose.onAllNodesWithText("Recetas").fetchSemanticsNodes().maxOf { it.boundsInWindow.top }
         val lastSlider: Rect? = if (inline) fullBounds("Luminosidad")
             else compose.onAllNodesWithText("Luminosidad").fetchSemanticsNodes().firstOrNull()?.let { Rect(it.positionInWindow, it.size.toSize()) }
-        // La pista del último slider (para el modo apilado, unos 40 dp bajo su etiqueta) debe quedar sobre la barra inferior.
-        val sliderBottom = lastSlider?.let { if (inline) it.bottom else it.bottom + 40f * density } ?: Float.MAX_VALUE
-        val visible = sliderBottom <= bottomBar - 4f * density
+        // El último slider (en modo apilado, unos 48 dp bajo su etiqueta) debe verse entero: la zona
+        // desplazable termina 13 dp sobre la barra inferior (relleno de 8, separador y relleno de 4).
+        val sliderBottom = lastSlider?.let { if (inline) it.bottom else it.bottom + 48f * density } ?: Float.MAX_VALUE
+        val visible = sliderBottom <= bottomBar - 13f * density
         // La captura se toma al final de la prueba (después de los toques).
         pending = activity to name
         val line = "$name: sliders ${if (inline) "en una línea" else "apilados"}; tono, saturación y luminosidad " +
