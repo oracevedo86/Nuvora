@@ -142,9 +142,9 @@ teléfono real hay algo menos de alto):
 
 | Caso | Sliders | Colores | Tono, saturación y luminosidad a la vez |
 | --- | --- | --- | --- |
-| 393 × 873 dp, Graphite y Adaptive | una línea | una fila | ver resumen del CI |
-| 393 dp, letra 130 % | una línea | una fila | ver resumen del CI |
-| 360 × 800 dp, Graphite y Adaptive | una línea | dos filas | ver resumen del CI |
+| 393 × 873 dp, Graphite y Adaptive | una línea | una fila | sí |
+| 393 dp, letra 130 % | una línea | una fila | sí |
+| 360 × 800 dp, Graphite y Adaptive | una línea | dos filas | no: tono y parte de saturación; luminosidad al desplazar |
 | 360 dp, letra 130 % | apilados | dos filas | no (se desplaza) |
 | 360 dp, letra 200 % | apilados | dos filas | no (se desplaza) |
 | Tablet 1280 × 800 dp | apilados (como Alpha 5) | una fila | sí |
@@ -173,21 +173,21 @@ los datos individuales.
 ### Alpha 5.1 frente a Alpha 5 (8 colores)
 
 Fiable: **API 28**, con poca dispersión. Una ejecución de `6c89db3` (run 48145382146) y tres
-con la protección nueva (runs 48147675818, 48149421766, 48151073076):
+con la protección nueva (runs 48147675818, 48149421766, 48151073076, 48152830327):
 
-| Caso (API 28) | Alpha 5 (`6c89db3`) | Alpha 5.1 (3 ejecuciones) |
+| Caso (API 28) | Alpha 5 (`6c89db3`) | Alpha 5.1 (4 ejecuciones) |
 | --- | --- | --- |
-| Borrador 720 px | +66 % | +80 %, +70 %, +59 % |
-| Previsualización 1280 px | +65 % | +64 %, +60 %, +61 % |
-| 12 MP | +66 % | +64 %, +65 %, +62 % |
-| Exportación 48 MP | +60 % | +57 %, +60 %, +58 % |
+| Borrador 720 px | +66 % | +80 %, +70 %, +59 %, +60 % |
+| Previsualización 1280 px | +65 % | +64 %, +60 %, +61 %, +58 % |
+| 12 MP | +66 % | +64 %, +65 %, +62 %, +56 % |
+| Exportación 48 MP | +60 % | +57 %, +60 %, +58 %, +48 % |
 | Pico de memoria 48 MP | 336,6 MB | 336,1–336,2 MB |
 
 Con "1 color" (naranja), API 28: Alpha 5 +38/+39/+39 % (720 px / 1280 px / 12 MP) y
-Alpha 5.1 entre +33 y +46 %.
+Alpha 5.1 entre +30 y +46 %.
 
 Alta variabilidad: **API 34**. En las mismas ejecuciones dio, por ejemplo, 1280 px con HSL
-neutro de 389 ms (y por eso −62 % con un color), 12 MP entre +6 % y +119 % y exportación
+neutro de 389 ms (y por eso −62 % con un color), 12 MP entre +6 % y +171 % y exportación
 48 MP entre −16 % y +58 %. No sirve para comparar versiones; el pico de memoria (320,7 MB) sí
 es estable.
 
