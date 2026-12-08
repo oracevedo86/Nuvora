@@ -19,7 +19,10 @@ import kotlin.math.sin
  *    suman 1 (transición suave, también entre magenta y rojo al cruzar 360°). Los ajustes de
  *    esos dos colores se mezclan con esos pesos; la mezcla está precalculada en una tabla.
  * 3. Neutros: todo se escala por un factor de croma: un gris (croma ≤ 2) no cambia en
- *    absoluto y los casi grises cambian de forma gradual.
+ *    absoluto y los casi grises cambian de forma gradual. Lo que cambia el color (giro de tono
+ *    y aumento de saturación) usa además una protección más amplia ([HslTable.protectFactor],
+ *    hasta croma 48): blancos cálidos, beige claro y grises tintados no viran ni se tiñen con
+ *    ajustes extremos, y pasteles y pieles (croma mayor) se editan como antes.
  * 4. Ajuste en el plano de crominancia, alrededor del eje gris y con la luma del motor
  *    (0,299 R + 0,587 G + 0,114 B):
  *    - tono: rotación de hasta ±30°, que conserva la luma;
@@ -116,8 +119,9 @@ object HslRanges {
  * rotación y escala de la crominancia y el desplazamiento de luminosidad.
  */
 class HslTable internal constructor(mix: HslMix) {
-    private val rotScaleA = FloatArray(SIZE)
-    private val rotScaleB = FloatArray(SIZE)
+    private val rotCos = FloatArray(SIZE)
+    private val rotSin = FloatArray(SIZE)
+    private val scale = FloatArray(SIZE)
     private val lightness = FloatArray(SIZE)
     /** false donde la mezcla es neutra: esos tonos no se tocan (exactos y sin coste). */
     private val active = BooleanArray(SIZE)
@@ -139,8 +143,9 @@ class HslTable internal constructor(mix: HslMix) {
             }
             val angle = dh / 100.0 * MAX_HUE_DEGREES * PI / 180.0
             val scale = 1.0 + ds / 100.0
-            rotScaleA[i] = (scale * cos(angle)).toFloat()
-            rotScaleB[i] = (scale * sin(angle)).toFloat()
+            rotCos[i] = cos(angle).toFloat()
+            rotSin[i] = sin(angle).toFloat()
+            this.scale[i] = scale.toFloat()
             lightness[i] = dl / 100f * MAX_LIGHTNESS
             active[i] = dh != 0f || ds != 0f || dl != 0f
         }
@@ -167,16 +172,23 @@ class HslTable internal constructor(mix: HslMix) {
         if (index >= SIZE) index -= SIZE
         if (!active[index]) return false
         val k = chromaFactor(chroma)
+        val p = protectFactor(chroma)
 
         // 2. Plano de crominancia alrededor del eje gris: u = B − Y, v = R − Y.
         val y = LUMA_R * r + LUMA_G * g + LUMA_B * b
         val u = b - y
         val v = r - y
-        val a = rotScaleA[index]
-        val s = rotScaleB[index]
-        // Rotación + escala, mezcladas con el original según el factor de croma.
-        val u1 = u + k * ((a * u - s * v) - u)
-        val v1 = v + k * ((s * u + a * v) - v)
+        val c = rotCos[index]
+        val s = rotSin[index]
+        // Giro de tono, mezclado con el original según la protección de colores poco saturados.
+        val ur = u + p * ((c * u - s * v) - u)
+        val vr = v + p * ((s * u + c * v) - v)
+        // Saturación: el aumento también usa la protección; la reducción, el factor de croma
+        // (desaturar un beige o un blanco cálido sigue funcionando como antes).
+        val sc = scale[index]
+        val se = 1f + (if (sc > 1f) p else k) * (sc - 1f)
+        val u1 = se * ur
+        val v1 = se * vr
         val l = k * lightness[index]
         val y1 = if (l >= 0f) y + l * (255f - y) else y + l * y
 
@@ -209,6 +221,12 @@ class HslTable internal constructor(mix: HslMix) {
         const val NEUTRAL_CHROMA = 2f
         /** Croma a partir de la cual el ajuste se aplica completo. */
         const val FULL_CHROMA = 26f
+        /**
+         * Croma a partir de la cual el giro de tono y el aumento de saturación se aplican
+         * completos (Alpha 5.1). Por debajo quedan blancos cálidos, beige claro y grises
+         * tintados; por encima, pasteles y pieles.
+         */
+        const val PROTECT_CHROMA = 48f
         /** Fracción de la gama a partir de la cual se comprime la crominancia. */
         const val KNEE = 0.85f
         const val LUMA_R = 0.299f
@@ -216,12 +234,25 @@ class HslTable internal constructor(mix: HslMix) {
         const val LUMA_B = 0.114f
         private const val INV_LUMA_G = 1f / LUMA_G
         private const val INV_CHROMA_RAMP = 1f / (FULL_CHROMA - NEUTRAL_CHROMA)
+        private const val INV_PROTECT_RAMP = 1f / (PROTECT_CHROMA - NEUTRAL_CHROMA)
 
         /** 0 en los grises, 1 desde [FULL_CHROMA]; transición suave (smoothstep). */
         fun chromaFactor(chroma: Float): Float {
             if (chroma >= FULL_CHROMA) return 1f
             if (chroma <= NEUTRAL_CHROMA) return 0f
             val t = (chroma - NEUTRAL_CHROMA) * INV_CHROMA_RAMP
+            return t * t * (3f - 2f * t)
+        }
+
+        /**
+         * Protección de colores poco saturados para el giro de tono y el aumento de saturación:
+         * 0 en los grises, 1 desde [PROTECT_CHROMA], smoothstep entre medio. Nunca es mayor que
+         * [chromaFactor], así que sólo reduce el efecto.
+         */
+        fun protectFactor(chroma: Float): Float {
+            if (chroma >= PROTECT_CHROMA) return 1f
+            if (chroma <= NEUTRAL_CHROMA) return 0f
+            val t = (chroma - NEUTRAL_CHROMA) * INV_PROTECT_RAMP
             return t * t * (3f - 2f * t)
         }
 
