@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.toSize
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +54,7 @@ class HslPanelLayoutTest {
 
     @After
     fun close() {
+        pending?.let { (activity, name) -> saveScreenshot(activity, name) }
         controller?.pause()?.stop()?.destroy()
     }
 
@@ -72,6 +74,14 @@ class HslPanelLayoutTest {
     }
 
     private class Result(val inline: Boolean, val slidersVisible: Boolean)
+
+    private var pending: Pair<ComponentActivity, String>? = null
+
+    /** Rectángulo completo del nodo en la ventana (boundsInWindow se recorta en la zona desplazable). */
+    private fun fullBounds(description: String): Rect {
+        val n = compose.onNodeWithContentDescription(description).fetchSemanticsNode()
+        return Rect(n.positionInWindow, n.size.toSize())
+    }
 
     /** Abre el editor en Color → Mezcla HSL, comprueba los selectores y guarda la captura. */
     private fun openHsl(name: String, appearance: Int, fontScale: Float = 1f): Result {
@@ -97,7 +107,7 @@ class HslPanelLayoutTest {
         settle()
 
         val density = activity.resources.displayMetrics.density
-        val cells = colorNames.map { compose.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInWindow }
+        val cells = colorNames.map { fullBounds(it) }
         for ((i, r) in cells.withIndex()) {
             assertTrue("$name: ${colorNames[i]} mide ${r.width / density} × ${r.height / density} dp",
                 r.width / density >= 47.5f && r.height / density >= 47.5f)
@@ -110,12 +120,13 @@ class HslPanelLayoutTest {
         // Una línea por slider (compacto) si los sliders tienen descripción propia.
         val inline = compose.onAllNodesWithContentDescription("Luminosidad").fetchSemanticsNodes().isNotEmpty()
         val bottomBar = compose.onAllNodesWithText("Recetas").fetchSemanticsNodes().maxOf { it.boundsInWindow.top }
-        val lastSlider: Rect? = if (inline) compose.onNodeWithContentDescription("Luminosidad").fetchSemanticsNode().boundsInWindow
-            else compose.onAllNodesWithText("Luminosidad").fetchSemanticsNodes().firstOrNull()?.boundsInWindow
+        val lastSlider: Rect? = if (inline) fullBounds("Luminosidad")
+            else compose.onAllNodesWithText("Luminosidad").fetchSemanticsNodes().firstOrNull()?.let { Rect(it.positionInWindow, it.size.toSize()) }
         // La pista del último slider (para el modo apilado, unos 40 dp bajo su etiqueta) debe quedar sobre la barra inferior.
         val sliderBottom = lastSlider?.let { if (inline) it.bottom else it.bottom + 40f * density } ?: Float.MAX_VALUE
         val visible = sliderBottom <= bottomBar - 4f * density
-        saveScreenshot(activity, name)
+        // La captura se toma al final de la prueba (después de los toques).
+        pending = activity to name
         val line = "$name: sliders ${if (inline) "en una línea" else "apilados"}; tono, saturación y luminosidad " +
             "${if (visible) "a la vista a la vez" else "no caben a la vez (se desplaza)"}; colores en ${if (cells[0].top == cells[7].top) "una fila" else "dos filas"}"
         println("HSL_LAYOUT $line")
@@ -138,6 +149,10 @@ class HslPanelLayoutTest {
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bmp))
         File(screensDir(), "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Copia reducida para el registro del CI (los artefactos pueden no estar al alcance).
+        val small = Bitmap.createScaledBitmap(bmp, (bmp.width * 720 / bmp.height.coerceAtLeast(1)).coerceAtLeast(1), 720, true)
+        val previews = File(screensDir(), "previews").apply { mkdirs() }
+        File(previews, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 
     @Test
@@ -169,9 +184,9 @@ class HslPanelLayoutTest {
     fun telefono360_graphite() {
         openHsl("telefono-360dp-graphite", 0)
         // En 360 dp los colores van en dos filas de cuatro.
-        val rojo = compose.onNodeWithContentDescription("Rojo").fetchSemanticsNode().boundsInWindow
-        val verde = compose.onNodeWithContentDescription("Verde").fetchSemanticsNode().boundsInWindow
-        val aguamarina = compose.onNodeWithContentDescription("Aguamarina").fetchSemanticsNode().boundsInWindow
+        val rojo = fullBounds("Rojo")
+        val verde = fullBounds("Verde")
+        val aguamarina = fullBounds("Aguamarina")
         assertTrue(rojo.top == verde.top && aguamarina.top > rojo.top)
         compose.onNodeWithContentDescription("Aguamarina").performClick().assertIsSelected()
     }

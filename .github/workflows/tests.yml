@@ -93,6 +93,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: UI layout summary
+        if: always()
+        run: |
+          cat app/build/ui-screens/resumen.txt 2>/dev/null || echo "Sin capturas"
+          if [ -d app/build/ui-screens/previews ]; then
+            echo "-----BEGIN UI PREVIEWS-----"
+            tar -C app/build/ui-screens/previews --sort=name --mtime='2026-01-01' --owner=0 --group=0 -czf - . | base64 -w 0
+            echo
+            echo "-----END UI PREVIEWS-----"
+          fi
+
       # Capturas de la interfaz HSL (teléfono 360/393 dp, letra ampliada, Graphite/Adaptive, tablet).
       - name: Upload UI screenshots
         if: always()
