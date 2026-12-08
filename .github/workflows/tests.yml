@@ -93,6 +93,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Capturas de la interfaz HSL (teléfono 360/393 dp, letra ampliada, Graphite/Adaptive, tablet).
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screens
+          path: app/build/ui-screens
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload generated goldens
         if: steps.mode.outputs.update == 'true'
         uses: actions/upload-artifact@v4

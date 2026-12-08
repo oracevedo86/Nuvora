@@ -88,7 +88,6 @@ import kotlinx.coroutines.withContext
 
 // Controles reutilizables del editor.
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SliderRow(
     label: String,
@@ -98,16 +97,6 @@ fun SliderRow(
     helpId: String? = null,
     onChange: (Float) -> Unit
 ) {
-    val neutralValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
-    val haptic = LocalHapticFeedback.current
-    val latestChange by rememberUpdatedState(onChange)
-    val latestFinished by rememberUpdatedState(onFinished)
-    var lastValue by remember(value) { mutableStateOf(value) }
-    val displayValue = if (range.start % 1f == 0f && range.endInclusive % 1f == 0f) {
-        value.roundToInt().toString()
-    } else {
-        String.format(java.util.Locale.getDefault(), "%.2f", value)
-    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -118,42 +107,77 @@ fun SliderRow(
                 Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                 if (helpId != null) HelpButton(helpId)
             }
-            Text(displayValue, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp,
-                modifier = Modifier.pointerInput(neutralValue) {
-                    detectTapGestures(onDoubleTap = {
-                        latestChange(neutralValue)
-                        latestFinished?.invoke()
-                    })
-                })
+            SliderValue(value, range, onFinished, onChange)
         }
-        val accent = MaterialTheme.colorScheme.primary
-        val trackColor = MaterialTheme.colorScheme.surfaceVariant
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = { next ->
-                val adjusted = if (range.start < 0f && range.endInclusive > 0f && kotlin.math.abs(next) <= 1f) 0f else next
-                if (range.start < 0f && range.endInclusive > 0f && adjusted == 0f && lastValue != 0f) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                lastValue = adjusted
-                onChange(adjusted)
-            },
-            onValueChangeFinished = onFinished,
-            valueRange = range,
-            modifier = Modifier.fillMaxWidth(),
-            thumb = {
-                Box(Modifier.size(16.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
-            },
-            track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                    val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
-                    val neutral = if (range.start < 0f && range.endInclusive > 0f) (-range.start / (range.endInclusive - range.start)) else 0f
-                    val y = size.height / 2f
-                    drawLine(trackColor, Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
-                    drawLine(accent, Offset(size.width * neutral, y), Offset(size.width * fraction, y), 3.dp.toPx(), StrokeCap.Round)
-                    if (neutral > 0f) drawCircle(accent.copy(alpha = 0.65f), 2.dp.toPx(), Offset(size.width * neutral, y))
-                }
-            }
-        )
+        EditorSlider(value, range, onFinished, onChange, Modifier.fillMaxWidth())
     }
+}
+
+/** Valor del slider; doble toque lo vuelve al neutro. */
+@Composable
+fun SliderValue(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onFinished: (() -> Unit)?,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val neutralValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
+    val latestChange by rememberUpdatedState(onChange)
+    val latestFinished by rememberUpdatedState(onFinished)
+    val displayValue = if (range.start % 1f == 0f && range.endInclusive % 1f == 0f) {
+        value.roundToInt().toString()
+    } else {
+        String.format(java.util.Locale.getDefault(), "%.2f", value)
+    }
+    Text(displayValue, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp,
+        modifier = modifier.pointerInput(neutralValue) {
+            detectTapGestures(onDoubleTap = {
+                latestChange(neutralValue)
+                latestFinished?.invoke()
+            })
+        })
+}
+
+/** Slider del editor: imán en el neutro (con vibración), pulgar y pista propios. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onFinished: (() -> Unit)?,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    var lastValue by remember(value) { mutableStateOf(value) }
+    val accent = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = { next ->
+            val adjusted = if (range.start < 0f && range.endInclusive > 0f && kotlin.math.abs(next) <= 1f) 0f else next
+            if (range.start < 0f && range.endInclusive > 0f && adjusted == 0f && lastValue != 0f) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            lastValue = adjusted
+            onChange(adjusted)
+        },
+        onValueChangeFinished = onFinished,
+        valueRange = range,
+        modifier = modifier,
+        thumb = {
+            Box(Modifier.size(16.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
+        },
+        track = { state ->
+            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+                val neutral = if (range.start < 0f && range.endInclusive > 0f) (-range.start / (range.endInclusive - range.start)) else 0f
+                val y = size.height / 2f
+                drawLine(trackColor, Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(accent, Offset(size.width * neutral, y), Offset(size.width * fraction, y), 3.dp.toPx(), StrokeCap.Round)
+                if (neutral > 0f) drawCircle(accent.copy(alpha = 0.65f), 2.dp.toPx(), Offset(size.width * neutral, y))
+            }
+        }
+    )
 }

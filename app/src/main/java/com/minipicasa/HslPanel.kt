@@ -6,6 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,60 +96,93 @@ private fun HslColor.label(): Int = when (this) {
     HslColor.MAGENTA -> R.string.hsl_magenta
 }
 
+/** Alto mínimo de un área táctil (pautas de accesibilidad de Android). */
+private val TouchTarget = 48.dp
+
+/** Recorrido horizontal mínimo de un slider en una sola línea; si no cabe, se apila. */
+private val MinInlineSliderWidth = 200.dp
+
 /**
  * Mezcla HSL (interfaz provisional): ocho selectores circulares, tres sliders del color
  * elegido y restablecimiento por color y global.
  *
  * Los sliders son gestos continuos (un paso de deshacer al soltar); restablecer es un cambio
  * puntual.
+ *
+ * @param compact teléfono (no tablet): si el ancho y el tamaño de letra lo permiten, cada
+ *   slider va en una sola línea (etiqueta, slider, valor) para que tono, saturación y
+ *   luminosidad se vean a la vez; si no, se apilan como en tablet.
+ * @param edgeBleed relleno lateral del panel: la fila de colores lo aprovecha para que cada
+ *   área táctil llegue a 48 dp de ancho.
  */
 @Composable
 fun HslPanel(
     mix: HslMix,
     onAdjust: (HslMix) -> Unit,
     onFinished: () -> Unit,
-    onCommit: (HslMix) -> Unit
+    onCommit: (HslMix) -> Unit,
+    compact: Boolean = false,
+    edgeBleed: Dp = 0.dp
 ) {
     val colors = MaterialTheme.colorScheme
     var selectedIndex by rememberSaveable { mutableStateOf(0) }
     val selected = HslColor.values()[selectedIndex]
     val adj = mix[selected]
-    val modifiedLabel = stringResource(R.string.hsl_modified)
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            for (c in HslColor.values()) {
-                val isSelected = c == selected
-                val modified = !mix[c].isNeutral
-                val name = stringResource(c.label())
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape)
-                            .selectable(selected = isSelected, role = Role.RadioButton) { selectedIndex = c.ordinal }
-                            .semantics { contentDescription = if (modified) "$name, $modifiedLabel" else name }
-                            .border(2.dp, if (isSelected) colors.primary else Color.Transparent, CircleShape)
-                            .padding(4.dp).clip(CircleShape).background(c.swatch())
-                    )
-                    // Punto bajo los colores modificados.
-                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (modified) colors.primary else Color.Transparent))
-                }
-            }
-        }
+    val hueLabel = stringResource(R.string.hsl_hue)
+    val saturationLabel = stringResource(R.string.hsl_saturation)
+    val luminanceLabel = stringResource(R.string.hsl_luminance)
+    val onHue: (Float) -> Unit = { onAdjust(mix.with(selected, adj.copy(hue = it))) }
+    val onSaturation: (Float) -> Unit = { onAdjust(mix.with(selected, adj.copy(saturation = it))) }
+    val onLuminance: (Float) -> Unit = { onAdjust(mix.with(selected, adj.copy(luminance = it))) }
+
+    // Nombre del color elegido con su ayuda. En la versión compacta la ayuda reúne también la de
+    // los tres sliders, que no llevan botón propio.
+    val nameRow: @Composable (Boolean) -> Unit = { withSliderHelp ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(selected.label()), color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            HelpButton(HelpRegistry.Ids.HSL)
+            if (withSliderHelp) {
+                HelpButton(HelpRegistry.Ids.HSL, HelpRegistry.Ids.HSL_HUE, HelpRegistry.Ids.HSL_SATURATION, HelpRegistry.Ids.HSL_LUMINANCE)
+            } else {
+                HelpButton(HelpRegistry.Ids.HSL)
+            }
         }
-        SliderRow(stringResource(R.string.hsl_hue), adj.hue, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_HUE) {
-            onAdjust(mix.with(selected, adj.copy(hue = it)))
-        }
-        SliderRow(stringResource(R.string.hsl_saturation), adj.saturation, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_SATURATION) {
-            onAdjust(mix.with(selected, adj.copy(saturation = it)))
-        }
-        SliderRow(stringResource(R.string.hsl_luminance), adj.luminance, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_LUMINANCE) {
-            onAdjust(mix.with(selected, adj.copy(luminance = it)))
+    }
+    val stackedSliders: @Composable () -> Unit = {
+        SliderRow(hueLabel, adj.hue, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_HUE, onChange = onHue)
+        SliderRow(saturationLabel, adj.saturation, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_SATURATION, onChange = onSaturation)
+        SliderRow(luminanceLabel, adj.luminance, -100f..100f, onFinished = onFinished, helpId = HelpRegistry.Ids.HSL_LUMINANCE, onChange = onLuminance)
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+        HslColorSelector(mix, selected, edgeBleed) { selectedIndex = it.ordinal }
+        if (!compact) {
+            nameRow(false)
+            stackedSliders()
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Ancho real de las etiquetas (idioma y tamaño de letra del sistema).
+                val measurer = rememberTextMeasurer()
+                val labelStyle = TextStyle(fontSize = 13.sp)
+                val density = LocalDensity.current
+                val labelWidth = with(density) {
+                    listOf(hueLabel, saturationLabel, luminanceLabel).maxOf { measurer.measure(it, labelStyle).size.width }.toDp()
+                } + 8.dp
+                val valueWidth = with(density) { measurer.measure("−100", TextStyle(fontSize = 12.sp)).size.width.toDp() } + 8.dp
+                val inline = maxWidth - labelWidth - valueWidth >= MinInlineSliderWidth
+                Column(verticalArrangement = Arrangement.spacedBy(if (inline) 0.dp else 6.dp)) {
+                    if (inline) {
+                        InlineSlider(hueLabel, adj.hue, labelWidth, valueWidth, onFinished, onHue)
+                        InlineSlider(saturationLabel, adj.saturation, labelWidth, valueWidth, onFinished, onSaturation)
+                        InlineSlider(luminanceLabel, adj.luminance, labelWidth, valueWidth, onFinished, onLuminance)
+                        nameRow(true)
+                    } else {
+                        // Pantalla estrecha o letra grande: se prioriza el recorrido del slider.
+                        nameRow(false)
+                        stackedSliders()
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { onCommit(mix.with(selected, HslAdjust.Neutral)) }, enabled = !adj.isNeutral, modifier = Modifier.weight(1f)) {
@@ -152,4 +193,81 @@ fun HslPanel(
             }
         }
     }
+}
+
+/** Slider en una sola línea de 48 dp: etiqueta, slider y valor (doble toque: a 0). */
+@Composable
+private fun InlineSlider(
+    label: String,
+    value: Float,
+    labelWidth: Dp,
+    valueWidth: Dp,
+    onFinished: () -> Unit,
+    onChange: (Float) -> Unit
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(labelWidth))
+        EditorSlider(value, -100f..100f, onFinished, onChange, Modifier.weight(1f).semantics { contentDescription = label })
+        Box(Modifier.width(valueWidth), contentAlignment = Alignment.CenterEnd) {
+            SliderValue(value, -100f..100f, onFinished, onChange)
+        }
+    }
+}
+
+/**
+ * Los ocho colores. Cada uno tiene un área táctil de al menos 48 × 48 dp, sin huecos ni
+ * solapamientos (las celdas se reparten el ancho); el círculo se sigue viendo de 36 dp. Si en
+ * una fila no caben ocho celdas de 48 dp (contando el relleno del panel), van en dos filas de cuatro.
+ */
+@Composable
+private fun HslColorSelector(mix: HslMix, selected: HslColor, edgeBleed: Dp, onSelect: (HslColor) -> Unit) {
+    val all = HslColor.values()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if ((maxWidth + edgeBleed * 2) / all.size >= TouchTarget) {
+            Row(Modifier.bleed(edgeBleed).selectableGroup()) {
+                for (c in all) ColorCell(c, c == selected, !mix[c].isNeutral, Modifier.weight(1f)) { onSelect(c) }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                for (rowColors in all.toList().chunked(4)) Row(Modifier.fillMaxWidth()) {
+                    for (c in rowColors) ColorCell(c, c == selected, !mix[c].isNeutral, Modifier.weight(1f)) { onSelect(c) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorCell(color: HslColor, isSelected: Boolean, modified: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val name = stringResource(color.label())
+    val modifiedLabel = stringResource(R.string.hsl_modified)
+    Box(
+        modifier.height(TouchTarget)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = if (modified) "$name, $modifiedLabel" else name },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(
+                Modifier.size(36.dp)
+                    .border(2.dp, if (isSelected) colors.primary else Color.Transparent, CircleShape)
+                    .padding(4.dp).clip(CircleShape).background(color.swatch())
+            )
+            // Punto bajo los colores modificados.
+            Box(Modifier.size(4.dp).clip(CircleShape).background(if (modified) colors.primary else Color.Transparent))
+        }
+    }
+}
+
+/** Ocupa también [h] a cada lado (el relleno del contenedor), sin cambiar el tamaño que declara. */
+private fun Modifier.bleed(h: Dp): Modifier = layout { measurable, constraints ->
+    val extra = h.roundToPx() * 2
+    if (extra == 0 || !constraints.hasBoundedWidth) {
+        val p = measurable.measure(constraints)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val width = constraints.maxWidth + extra
+    val p = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, p.height) { p.place(-extra / 2, 0) }
 }

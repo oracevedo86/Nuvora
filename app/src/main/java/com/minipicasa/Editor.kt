@@ -370,7 +370,10 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                         mix = recipe.hsl,
                                         onAdjust = { adjust(recipe.copy(hsl = it)); comparing = false },
                                         onFinished = { finishAdjustment() },
-                                        onCommit = { commitRecipe(recipe.copy(hsl = it)); comparing = false }
+                                        onCommit = { commitRecipe(recipe.copy(hsl = it)); comparing = false },
+                                        // Teléfono: controles compactos. Tablet: distribución de Alpha 5.
+                                        compact = !wide,
+                                        edgeBleed = 16.dp
                                     )
                                 }
                             }

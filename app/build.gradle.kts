@@ -93,6 +93,11 @@ android {
                     "nuvora.goldenDiff",
                     layout.buildDirectory.dir("golden-diff").get().asFile.absolutePath
                 )
+                // Capturas de la interfaz (HslPanelLayoutTest).
+                test.systemProperty(
+                    "nuvora.uiScreens",
+                    layout.buildDirectory.dir("ui-screens").get().asFile.absolutePath
+                )
                 test.dependsOn(copyRobolectricRuntime)
                 test.systemProperty("robolectric.offline", "true")
                 test.systemProperty(
@@ -126,6 +131,9 @@ dependencies {
     // (Bitmap, Matrix, BitmapFactory, ExifInterface) sin emulador.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")
+    // Pruebas de la interfaz en la JVM (Robolectric): distribución y capturas de la Mezcla HSL.
+    testImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     // Pruebas instrumentadas (emulador o dispositivo): exportación real y memoria.
     androidTestImplementation("androidx.test:runner:1.6.2")
