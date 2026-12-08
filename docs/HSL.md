@@ -1,4 +1,4 @@
-# Mezcla de colores HSL (Alpha 5)
+# Mezcla de colores HSL (Alpha 5 y 5.1)
 
 Ajuste de tono, saturación y luminosidad por familia de color. Archivos: `Hsl.kt` (modelo y
 cálculo), `ColorEngine.kt` (etapa del motor), `HslPanel.kt` (interfaz provisional),
@@ -32,6 +32,11 @@ Para cada píxel (`HslTable.apply`):
 3. **Neutros.** Factor de croma: 0 hasta croma 2 (grises y ruido de JPEG: el píxel no se toca,
    ni por redondeo), transición suave (smoothstep) hasta croma 26, 1 a partir de ahí. Blancos,
    negros y grises quedan intactos con cualquier ajuste.
+   **Protección de colores poco saturados (Alpha 5.1).** El giro de tono y el *aumento* de
+   saturación usan además un segundo factor, más amplio: 0 hasta croma 2, smoothstep hasta
+   croma 48, 1 desde ahí (`HslTable.protectFactor`, nunca mayor que el factor de croma). La
+   reducción de saturación y la luminosidad siguen con el factor de croma (desaturar un beige
+   sigue llevándolo a gris). Ver "Protección de colores poco saturados" más abajo.
 4. **Ajuste en el plano de crominancia**, alrededor del eje gris, con la luma del motor
    (Y = 0,299 R + 0,587 G + 0,114 B), u = B − Y, v = R − Y:
    - **tono**: rotación de (u, v); ±100 = ±30° (aprobado). Conserva la luma.
@@ -44,10 +49,35 @@ Para cada píxel (`HslTable.apply`):
    cambian.
 
 La mezcla de los ocho colores se precalcula una vez por receta en una tabla de 1024 tonos
-(matriz de rotación y escala, desplazamiento de luminosidad y si el tono tiene ajuste). Si los
+(giro, escala, desplazamiento de luminosidad y si el tono tiene ajuste; ~17 KB por receta). Si los
 24 valores son 0, `HslMix.table()` devuelve null y la etapa no existe (bypass).
 
-### Propiedades comprobadas (`HslTest`, `HslEngineTest`)
+### Protección de colores poco saturados (Alpha 5.1)
+
+Problema en Alpha 5: el factor de croma llega a 1 en croma 26, así que un blanco cálido
+(croma 18) recibía el 74 % de un giro de ±30° y se veía rosado o verdoso, y un beige
+(croma 45) recibía el ajuste completo.
+
+Efecto con el mismo ajuste en los ocho colores (cambio máximo por canal, 0..255):
+
+| Color (RGB) | Croma | Protección | Tono +100: Alpha 5 → 5.1 | Saturación +100: Alpha 5 → 5.1 |
+| --- | --- | --- | --- | --- |
+| Gris cálido (200, 195, 188) | 12 | 12 % | 1,7 → 0,5 | 2,9 → 0,9 |
+| Blanco cálido (250, 244, 232) | 18 | 28 % | 5,2 → 1,9 | 8,9 → 3,5 |
+| Blanco cálido (245, 238, 225) | 20 | 34 % | 6,5 → 2,6 | 11,5 → 4,6 |
+| Beige claro (235, 225, 205) | 30 | 50 % | 11,6 → 7,7 | 20,7 → 13,7 |
+| Beige (225, 205, 180) | 45 | 99 % | 16,3 → 16,1 | 28,1 → 27,8 |
+| Piel muy pálida (250, 225, 210) | 40 | 92 % | 13,0 → 11,9 | 5,4 → 5,4 |
+| Piel clara (241, 194, 167) | 74 | 100 % | sin cambios | sin cambios |
+| Pastel celeste (200, 230, 255) | 55 | 100 % | sin cambios | sin cambios |
+
+(Valores de un prototipo del mismo cálculo; las pruebas comprueban las cotas, no estos números.)
+
+Límite conocido: el beige medio y la piel muy pálida comparten croma (40–50). Proteger más
+el beige quitaría efecto a las pieles pálidas y a los pasteles, así que el umbral se dejó en
+48 (aprobado). Desaturar, aclarar u oscurecer esos colores funciona como antes.
+
+### Propiedades comprobadas (`HslTest`, `HslEngineTest`, `HslLowSaturationTest`)
 
 | Propiedad | Cómo se prueba |
 | --- | --- |
@@ -61,6 +91,10 @@ La mezcla de los ocho colores se precalcula una vez por receta en una tabla de 1
 | Bypass | HSL neutro idéntico bit a bit en todas las recetas de referencia |
 | Posición | Composición manual temperatura → HSL → curvas igual al motor |
 | Exportación y Wallpaper Studio | Idénticas a la previsualización |
+| Poco saturados (5.1) | Blancos cálidos y grises tintados con ±100: giro ≤ 30° × protección, croma ≤ (1 + protección) × original, cambio < la mitad que en Alpha 5 |
+| Pieles y pasteles (5.1) | Croma ≥ 48: igual que el giro y la escala completos de Alpha 5 (dentro de la gama) |
+| Desaturar (5.1) | Igual que en Alpha 5 para cualquier croma; beige con −100 queda gris |
+| Rampa de croma (5.1) | De gris a color pleno en pasos de 0,25: salto < 2,5 niveles, y un paso 16 veces menor da un salto mucho menor |
 
 ## Recetas v2
 
@@ -90,40 +124,80 @@ restablecer del editor sí lo pone a 0, como al resto de ajustes.
 - Ayuda en español e inglés: `color.hsl`, `color.hsl.hue`, `color.hsl.saturation`,
   `color.hsl.luminance`.
 
+### Alpha 5.1: accesibilidad y espacio vertical
+
+- **Colores:** cada uno tiene un área táctil de al menos 48 × 48 dp; las celdas se reparten
+  el ancho, sin huecos ni solapes, y el círculo se sigue viendo de 36 dp con su punto de
+  modificado. La fila aprovecha el relleno lateral del panel (16 dp por lado): si así caben
+  ocho celdas de 48 dp (pantallas de 384 dp o más) van en una fila; si no, en dos filas de cuatro.
+- **Teléfonos** (`compact`, cuando el editor no está en modo ancho): cada slider va en una
+  línea de 48 dp (etiqueta, slider, valor) si al slider le quedan al menos 200 dp de recorrido;
+  el ancho de las etiquetas se mide con el idioma y el tamaño de letra del sistema. El nombre
+  del color pasa debajo de los sliders y su ayuda reúne la de los tres sliders. Si no hay
+  200 dp (pantalla estrecha o letra grande) se apilan como en tablet.
+- **Tablets** (modo ancho): sin cambios respecto de Alpha 5, salvo el área táctil de los colores.
+
+Resultado en `HslPanelLayoutTest` (Robolectric, ventana sin barras del sistema, así que en un
+teléfono real hay algo menos de alto):
+
+| Caso | Sliders | Colores | Tono, saturación y luminosidad a la vez |
+| --- | --- | --- | --- |
+| 393 × 873 dp, Graphite y Adaptive | una línea | una fila | ver resumen del CI |
+| 393 dp, letra 130 % | una línea | una fila | ver resumen del CI |
+| 360 × 800 dp, Graphite y Adaptive | una línea | dos filas | ver resumen del CI |
+| 360 dp, letra 130 % | apilados | dos filas | no (se desplaza) |
+| 360 dp, letra 200 % | apilados | dos filas | no (se desplaza) |
+| Tablet 1280 × 800 dp | apilados (como Alpha 5) | una fila | sí |
+
 ## Rendimiento
 
-Medido en los emuladores de CI (`HslPerformanceInstrumentedTest`, run 47452720282) con una
-imagen sintética parecida a una foto (tonos variados, saturación baja-media, grises y pieles)
-y una receta base con contraste, temperatura y sombras. Mediana de 7 ejecuciones (3 en 12 MP).
-"1 color": naranja; "8 colores": todos con tono, saturación y luminosidad.
+Medido en los emuladores x86 del CI (`HslPerformanceInstrumentedTest`, Logcat `NuvoraPerf`)
+con una imagen sintética parecida a una foto y una receta base con contraste, temperatura y
+sombras. "1 color": naranja; "8 colores": todos con tono, saturación y luminosidad. Cada
+porcentaje es el aumento de la etapa de color respecto de HSL neutro **en la misma
+ejecución** (los tiempos absolutos cambian mucho de una ejecución a otra).
 
-**Etapa de color (ms)**
+### Informe de validación final de Alpha 5 (commit `6c89db3`)
 
-| Tamaño | API | HSL neutro | 1 color | 8 colores |
-| --- | --- | --- | --- | --- |
-| 720 px (borrador durante el gesto) | 34 | 24 | 51 (+112 %)¹ | 33 (+37 %) |
-| | 28 | 15 | 21 (+40 %) | 25 (+66 %) |
-| 1280 px (previsualización al soltar) | 34 | 47 | 70 (+48 %) | 74 (+57 %) |
-| | 28 | 50 | 68 (+36 %) | 82 (+64 %) |
-| 12 MP | 34 | 579 | 714 (+23 %) | 693 (+19 %) |
-| | 28 | 490 | 661 (+34 %) | 765 (+56 %) |
+Rangos entregados en el informe final de Alpha 5, sobre varias ejecuciones; no se conservan
+los datos individuales.
 
-¹ Valor atípico del emulador (el de 8 colores, que hace más trabajo, es menor); a 720 px los
-tiempos son tan cortos que el ruido pesa mucho.
+| Caso | API 28 | API 34 (alta variabilidad) |
+| --- | --- | --- |
+| Previsualización 1280 px | +53 a +64 % (~20–30 ms más) | +29 a +57 % |
+| Borrador 720 px | +56 a +66 % (~10 ms más) | +8 a +37 % |
+| 12 MP | +55 a +66 % | +19 a +67 % |
+| Exportación 48 MP | +48 a +50 % (~1,1–1,5 s más) | −4 a +94 % |
+| Pico de memoria 48 MP | 336 MB, sin cambio | 321 MB, sin cambio |
 
-**Exportación completa de 48 MP**
+### Alpha 5.1 frente a Alpha 5 (8 colores)
 
-| API | HSL neutro | 8 colores | Pico de memoria (neutro / 8 colores) |
-| --- | --- | --- | --- |
-| 34 | 2,20 s | 3,08 s (+40 %) | 320,7 / 320,7 MB |
-| 28 | 2,28 s | 3,43 s (+50 %) | 336,3 / 336,1 MB |
+Fiable: **API 28**, con poca dispersión. Una ejecución de `6c89db3` (run 48145382146) y tres
+con la protección nueva (runs 48147675818, 48149421766, 48151073076):
+
+| Caso (API 28) | Alpha 5 (`6c89db3`) | Alpha 5.1 (3 ejecuciones) |
+| --- | --- | --- |
+| Borrador 720 px | +66 % | +80 %, +70 %, +59 % |
+| Previsualización 1280 px | +65 % | +64 %, +60 %, +61 % |
+| 12 MP | +66 % | +64 %, +65 %, +62 % |
+| Exportación 48 MP | +60 % | +57 %, +60 %, +58 % |
+| Pico de memoria 48 MP | 336,6 MB | 336,1–336,2 MB |
+
+Con "1 color" (naranja), API 28: Alpha 5 +38/+39/+39 % (720 px / 1280 px / 12 MP) y
+Alpha 5.1 entre +33 y +46 %.
+
+Alta variabilidad: **API 34**. En las mismas ejecuciones dio, por ejemplo, 1280 px con HSL
+neutro de 389 ms (y por eso −62 % con un color), 12 MP entre +6 % y +119 % y exportación
+48 MP entre −16 % y +58 %. No sirve para comparar versiones; el pico de memoria (320,7 MB) sí
+es estable.
+
+Estimaciones: el borrador de 720 px dura 15–35 ms, así que 1–2 ms de ruido mueven el
+porcentaje varios puntos; el +80 % de una ejecución está dentro de ese ruido.
 
 Conclusiones:
-- **HSL neutro no cuesta nada**: la etapa no existe (bypass). Los tiempos con HSL neutro son los
-  del motor de Alpha 4, y las mediciones de memoria de Alpha 4 no cambian (48 MP con giro,
-  espejo y recorte: 234/256 MB, −56/57 % frente a alpha 3.9).
-- **Con HSL activo**: unos +10–30 ms por render en el editor (borrador y previsualización) y
-  +0,9–1,2 s al exportar 48 MP. Dentro de lo estimado en la propuesta (+40–60 % en la etapa).
-- **Memoria**: sin cambios (la tabla ocupa ~13 KB por receta; nada por imagen).
-- Son emuladores x86: en un teléfono los tiempos absolutos serán otros. La proporción es la
-  referencia; queda pendiente medir en el teléfono (`RIESGOS.md`).
+- **HSL neutro no cuesta nada**: la etapa no existe (bypass), igual que en Alpha 5.
+- **La protección nueva no añade un coste medible**: en API 28 los cuatro casos quedan dentro
+  de la dispersión entre ejecuciones. Por píxel son unas pocas multiplicaciones más.
+- **Memoria**: sin cambios por imagen; la tabla por receta pasa de ~13 a ~17 KB.
+- Son emuladores x86: en un teléfono los tiempos absolutos serán otros. Queda pendiente
+  medir en el teléfono y en la tablet (`RIESGOS.md`).

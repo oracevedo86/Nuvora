@@ -1,6 +1,6 @@
 # Riesgos pendientes de Alpha 4 y Alpha 5
 
-Actualizado en Alpha 5 (HSL). Cada riesgo indica cómo se cerraría.
+Actualizado en Alpha 5.1 (refinamiento de HSL). Cada riesgo indica cómo se cerraría.
 
 ## Antes de publicar Alpha 4 (bloqueantes)
 
@@ -31,8 +31,12 @@ Actualizado en Alpha 5 (HSL). Cada riesgo indica cómo se cerraría.
 
 | Riesgo | Situación | Siguiente paso |
 | --- | --- | --- |
-| Interfaz HSL sin probar en un teléfono | Selector segmentado, ocho círculos de 36 dp (algo menos que los 48 dp recomendados para tocar), tres sliders y botones en la pestaña Color, que se desplaza. | Prueba en el teléfono (Graphite y Adaptive), tablet y horizontal. |
-| Rendimiento en teléfono | Medido en emuladores x86 (ver `HSL.md`): con HSL activo, +48–57 % en la etapa de color a 1280 px y +40 % en la exportación de 48 MP; sin cambio de memoria. Con HSL neutro no hay coste. | Medir en el teléfono; si el render al soltar el slider se nota lento, procesar filas en paralelo o reducir la previsualización durante el gesto. |
+| Interfaz HSL sin probar en un teléfono | Alpha 5.1: colores con área táctil de 48 dp (una fila desde 384 dp, dos filas de cuatro por debajo) y sliders en una línea en teléfonos. Probado sólo en Robolectric (capturas a 360 y 393 dp, letra ampliada, Graphite y Adaptive, tablet). | Prueba manual en el teléfono, en la Redmi Pad SE y en horizontal. |
+| Espacio vertical en teléfonos de 360 dp | Con dos filas de colores no siempre se ven los tres sliders a la vez; con letra al 130 % o más se apilan y hay que desplazar. Se prioriza el área táctil y el recorrido del slider. | Revisar en el teléfono; si molesta, dar más alto al panel cuando está abierta la Mezcla HSL. |
+| Recorrido de los sliders compactos | En una línea el slider tiene 200–240 dp en vez de ~330–360 dp (≈1 dp por unidad). | Comprobar en el teléfono si el ajuste fino es cómodo; si no, subir el mínimo de 200 dp. |
+| Beige medio y piel muy pálida | Comparten croma (40–50): el beige medio casi no se protege para no quitar efecto a las pieles pálidas y a los pasteles. Blancos cálidos y beige claro sí se protegen. | Revisión visual con fotos reales; ajustar `PROTECT_CHROMA` sólo si hace falta. |
+| Barra superior del editor con letra grande | Preexistente, fuera de HSL: en 360 dp el título "Estudio" se parte en dos líneas incluso con letra normal, y en 393 dp con letra al 130 % (visible en las capturas de `HslPanelLayoutTest`). | Revisar en el diseño definitivo de la barra superior. |
+| Rendimiento en teléfono | Medido en emuladores x86 (ver `HSL.md`): en API 28, con 8 colores, unos +60–65 % en la etapa de color y +57–60 % en la exportación de 48 MP; API 34 muy variable; sin cambio de memoria. Con HSL neutro no hay coste. La protección de Alpha 5.1 no añade un coste medible. | Medir en el teléfono; si el render al soltar el slider se nota lento, procesar filas en paralelo o reducir la previsualización durante el gesto. |
 | Rotación de tono no perceptual | La rotación se hace en el plano de crominancia (YCbCr sin escalar), no en un espacio perceptual: ±100 desplaza unos 26–28° en vez de exactamente 30°, y no todos los colores giran lo mismo. | Aceptable; revisar si se ven diferencias entre colores. |
 | Pieles | Están sobre todo en el naranja (y algo en rojo y amarillo): ajustes fuertes de esos colores cambian las pieles. Las transiciones son suaves y la luminosidad se mantiene (probado). | Mencionado en la ayuda; revisión visual con fotos reales. |
 | Blanco y negro | HSL va antes del efecto: la luminosidad (y también el tono y la saturación) por color cambian el gris resultante. Es intencionado (mezcla de canales). | Ninguno; documentado en la ayuda. |

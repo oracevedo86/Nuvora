@@ -42,6 +42,8 @@ Trabajos del workflow `Tests`:
 | `CurvesPanelGeometryTest` | Panel de curvas: margen interior (extremos al alcance del dedo) y receta del histograma independiente de las curvas. Sin Android. |
 | `HslTest` | Mezcla HSL: pesos que suman 1, continuidad (también al cruzar 360°), grises intactos, luma conservada con tono y saturación, gama sin recortes, pieles, bypass. Sin Android. |
 | `HslEngineTest` | HSL en el motor: neutro idéntico bit a bit, grises intactos, posición (temperatura → HSL → curvas), blanco y negro, exportación y Wallpaper Studio iguales a la previsualización, 5 referencias visuales. |
+| `HslLowSaturationTest` | Alpha 5.1: protección de colores poco saturados. Blancos cálidos y grises tintados giran y se saturan como mucho la parte protegida (menos de la mitad que en Alpha 5); beige cambia menos que sin protección; pieles claras y pasteles (croma ≥ 48) igual que en Alpha 5; desaturar sin cambios; rampa de croma continua; bypass y grises intactos. Sin Android. |
+| `HslPanelLayoutTest` | Alpha 5.1: editor completo en Robolectric a 360 y 393 dp (letra 100, 130 y 200 %), Graphite y Adaptive, y tablet 1280 × 800 dp. Colores con área táctil ≥ 48 × 48 dp y sin solapes, toques en los bordes, dos filas de cuatro en 360 dp, sliders apilados con letra al 200 % y en tablet. Guarda capturas y un resumen (`build/ui-screens`, artefacto `ui-screens`; copia reducida en el registro). |
 | `HslRecipeTest` | HSL en recetas v2: ida y vuelta, neutro omitido, claves desconocidas, saneado, presets y retoque automático, deshacer/rehacer, almacén. |
 | `RecipeAdvancedPreservationTest` | Presets y retoque automático conservan geometría y curvas; curvas en deshacer/rehacer. |
 | `HelpRegistryTest` | Ayuda: identificadores estables, textos en español e inglés, ejemplos visuales. |
@@ -75,6 +77,12 @@ un color y ocho (720 px, 1280 px, 12 MP) y una exportación de 48 MP con HSL act
 
 ## Cambios intencionados en pruebas existentes
 
+### Alpha 5.1 (refinamiento de HSL)
+
+Ninguna prueba anterior cambia. Las 212 pruebas JVM de Alpha 5 se conservan; se añaden 16
+(`HslLowSaturationTest`, `HslPanelLayoutTest`). Tres referencias HSL se regeneraron (ver
+"Imágenes de referencia").
+
 ### Alpha 5 (HSL)
 
 | Prueba | Cambio | Motivo |
@@ -95,6 +103,19 @@ Están en `app/src/test/resources/golden/alpha-3.9/` y se generaron con el códi
 Las 5 de curvas (`curvas_*.png`, entrega 6) se generaron con el código de la entrega 6; al
 hacerlo, las 36 anteriores salieron idénticas byte a byte. Las 5 de HSL (`hsl_*.png`, Alpha 5)
 se generaron con el código de Alpha 5; las 41 anteriores salieron idénticas byte a byte.
+
+**Alpha 5.1.** La protección de colores poco saturados cambia, por poco, tres referencias HSL
+que contienen tonos casi neutros con giro de tono o aumento de saturación. Se regeneraron
+(commit con `[update-goldens]`) y se versionaron sólo esas tres:
+
+| Referencia | Píxeles cambiados | Diferencia máxima | Motivo |
+| --- | --- | --- | --- |
+| `hsl_pieles` | 103 de 9600 | 1 nivel | Fondo y transiciones casi neutros reciben menos giro. |
+| `hsl_verdes_otono` | 38 de 9600 | 2 niveles | Zonas grisáceas cerca de los verdes y naranjas. |
+| `hsl_con_curvas_y_geometria` | 20 de 7200 | 3 niveles | Píxeles poco saturados; las curvas amplifican la diferencia. |
+
+`hsl_cielo` (14 píxeles, 1 nivel) y `hsl_blanco_negro` siguen dentro de la tolerancia y no
+se tocaron. Las 41 referencias anteriores a HSL salieron idénticas byte a byte.
 
 Un cambio intencionado del render obliga a regenerarlas y revisarlas:
 
