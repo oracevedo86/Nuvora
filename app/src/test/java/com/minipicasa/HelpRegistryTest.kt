@@ -27,6 +27,9 @@ class HelpRegistryTest {
         "light.brightness", "light.contrast", "light.shadows", "color.temperature", "color.saturation",
         // Alpha 5: mezcla HSL (temas nuevos; los anteriores no cambian de identificador).
         "color.hsl", "color.hsl.hue", "color.hsl.saturation", "color.hsl.luminance",
+        // Alpha 6: gradación de color (temas nuevos; los anteriores no cambian de identificador).
+        "color.grading", "color.grading.shadows", "color.grading.midtones", "color.grading.highlights",
+        "color.grading.hue", "color.grading.saturation", "color.grading.luminance", "color.grading.blend", "color.grading.balance",
         "curves", "effects.color", "effects.vignette", "recipes.presets", "tools.auto_enhance",
         "tools.histogram", "tools.compare", "tools.undo_redo", "crop.ratio", "crop.rotate_flip",
         "export.quality", "wallpaper.framing"

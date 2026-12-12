@@ -32,6 +32,15 @@ object HelpRegistry {
         const val HSL_HUE = "color.hsl.hue"
         const val HSL_SATURATION = "color.hsl.saturation"
         const val HSL_LUMINANCE = "color.hsl.luminance"
+        const val GRADING = "color.grading"
+        const val GRADING_SHADOWS = "color.grading.shadows"
+        const val GRADING_MIDTONES = "color.grading.midtones"
+        const val GRADING_HIGHLIGHTS = "color.grading.highlights"
+        const val GRADING_HUE = "color.grading.hue"
+        const val GRADING_SATURATION = "color.grading.saturation"
+        const val GRADING_LUMINANCE = "color.grading.luminance"
+        const val GRADING_BLEND = "color.grading.blend"
+        const val GRADING_BALANCE = "color.grading.balance"
         const val CURVES = "curves"
         const val EFFECTS = "effects.color"
         const val VIGNETTE = "effects.vignette"
@@ -57,6 +66,15 @@ object HelpRegistry {
         HelpTopic(Ids.HSL_HUE, R.string.help_hsl_hue_title, R.string.help_hsl_hue_body, R.string.help_hsl_hue_tip),
         HelpTopic(Ids.HSL_SATURATION, R.string.help_hsl_saturation_title, R.string.help_hsl_saturation_body, R.string.help_hsl_saturation_tip),
         HelpTopic(Ids.HSL_LUMINANCE, R.string.help_hsl_luminance_title, R.string.help_hsl_luminance_body, R.string.help_hsl_luminance_tip),
+        HelpTopic(Ids.GRADING, R.string.help_grading_title, R.string.help_grading_body, R.string.help_grading_tip),
+        HelpTopic(Ids.GRADING_SHADOWS, R.string.help_grading_shadows_title, R.string.help_grading_shadows_body, R.string.help_grading_shadows_tip),
+        HelpTopic(Ids.GRADING_MIDTONES, R.string.help_grading_midtones_title, R.string.help_grading_midtones_body, R.string.help_grading_midtones_tip),
+        HelpTopic(Ids.GRADING_HIGHLIGHTS, R.string.help_grading_highlights_title, R.string.help_grading_highlights_body, R.string.help_grading_highlights_tip),
+        HelpTopic(Ids.GRADING_HUE, R.string.help_grading_hue_title, R.string.help_grading_hue_body, R.string.help_grading_hue_tip),
+        HelpTopic(Ids.GRADING_SATURATION, R.string.help_grading_saturation_title, R.string.help_grading_saturation_body, R.string.help_grading_saturation_tip),
+        HelpTopic(Ids.GRADING_LUMINANCE, R.string.help_grading_luminance_title, R.string.help_grading_luminance_body, R.string.help_grading_luminance_tip),
+        HelpTopic(Ids.GRADING_BLEND, R.string.help_grading_blend_title, R.string.help_grading_blend_body, R.string.help_grading_blend_tip),
+        HelpTopic(Ids.GRADING_BALANCE, R.string.help_grading_balance_title, R.string.help_grading_balance_body, R.string.help_grading_balance_tip),
         HelpTopic(Ids.CURVES, R.string.help_curves_title, R.string.help_curves_body, R.string.help_curves_tip, R.drawable.help_curves_example),
         HelpTopic(Ids.EFFECTS, R.string.help_effects_title, R.string.help_effects_body, R.string.help_effects_tip),
         HelpTopic(Ids.VIGNETTE, R.string.help_vignette_title, R.string.help_vignette_body, R.string.help_vignette_tip),
