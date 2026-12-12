@@ -264,13 +264,13 @@
     <string name="help_grading_title">Gradación de color</string>
     <string name="help_grading_body">Da un color distinto a las sombras, a los tonos medios y a las altas luces. Arrastra la rueda: el ángulo elige el tono y la distancia al centro, la intensidad. Los sliders permiten valores exactos. También tiñe fotos en blanco y negro.</string>
     <string name="help_grading_tip">Para un aire de cine, sombras azuladas y altas luces cálidas, ambas con poca saturación (15–30).</string>
-    <string name="help_grading_shadows_title">Sombras</string>
+    <string name="help_grading_shadows_title">Sombras (gradación)</string>
     <string name="help_grading_shadows_body">Las zonas oscuras de la foto. El color elegido se nota sobre todo allí y se desvanece hacia los tonos medios.</string>
     <string name="help_grading_shadows_tip">Un azul o verde azulado suave en las sombras da profundidad sin que se note el truco.</string>
-    <string name="help_grading_midtones_title">Tonos medios</string>
+    <string name="help_grading_midtones_title">Tonos medios (gradación)</string>
     <string name="help_grading_midtones_body">Las zonas de brillo intermedio, donde suelen estar las pieles y la mayor parte de la escena. Aquí un poco de color cambia mucho el ambiente.</string>
     <string name="help_grading_midtones_tip">Usa poca saturación (5–15): los medios ocupan casi toda la foto.</string>
-    <string name="help_grading_highlights_title">Altas luces</string>
+    <string name="help_grading_highlights_title">Altas luces (gradación)</string>
     <string name="help_grading_highlights_body">Las zonas más claras: cielos, reflejos, piel iluminada. Los blancos puros no se tiñen; los casi blancos, sí.</string>
     <string name="help_grading_highlights_tip">Un naranja o dorado suave en las luces da calidez de atardecer.</string>
     <string name="help_grading_hue_title">Tono (gradación)</string>

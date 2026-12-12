@@ -264,13 +264,13 @@
     <string name="help_grading_title">Colour grading</string>
     <string name="help_grading_body">Gives shadows, midtones and highlights a colour of their own. Drag the wheel: the angle picks the hue and the distance from the centre, the strength. The sliders give exact values. It also tints black and white photos.</string>
     <string name="help_grading_tip">For a cinematic feel, bluish shadows and warm highlights, both with low saturation (15–30).</string>
-    <string name="help_grading_shadows_title">Shadows</string>
+    <string name="help_grading_shadows_title">Shadows (grading)</string>
     <string name="help_grading_shadows_body">The dark areas of the photo. The chosen colour shows mostly there and fades towards the midtones.</string>
     <string name="help_grading_shadows_tip">A soft blue or teal in the shadows adds depth without looking like a trick.</string>
-    <string name="help_grading_midtones_title">Midtones</string>
+    <string name="help_grading_midtones_title">Midtones (grading)</string>
     <string name="help_grading_midtones_body">The areas of medium brightness, where skin and most of the scene usually are. A little colour here changes the mood a lot.</string>
     <string name="help_grading_midtones_tip">Use low saturation (5–15): midtones cover almost the whole photo.</string>
-    <string name="help_grading_highlights_title">Highlights</string>
+    <string name="help_grading_highlights_title">Highlights (grading)</string>
     <string name="help_grading_highlights_body">The brightest areas: skies, reflections, lit skin. Pure whites are not tinted; near-whites are.</string>
     <string name="help_grading_highlights_tip">A soft orange or gold in the highlights adds sunset warmth.</string>
     <string name="help_grading_hue_title">Hue (grading)</string>
