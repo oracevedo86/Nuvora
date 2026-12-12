@@ -77,7 +77,7 @@ jobs:
       # Copia de las referencias generadas dentro del log, para poder revisarlas
       # y versionarlas aunque no se descarguen los artefactos.
       - name: Generated goldens (base64)
-        if: steps.mode.outputs.update == 'true'
+        if: always() && steps.mode.outputs.update == 'true'
         run: |
           (cd app/build/golden-out && find . -type f | sort | xargs sha256sum)
           # Sólo las referencias que difieren de las versionadas, en líneas cortas (las líneas
