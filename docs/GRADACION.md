@@ -110,4 +110,44 @@ tono, saturación, luminosidad, mezcla y balance.
 
 ## Rendimiento
 
-Ver "Mediciones" (se completa con los resultados del CI).
+Medido con `GradingPerformanceInstrumentedTest` en los emuladores x86 del CI. En cada
+ejecución, con la misma imagen parecida a una foto, se compara la etapa de color de **Alpha 5.1**
+(receta base con contraste, temperatura y sombras, y la misma con HSL de ocho colores) con la
+misma receta **más una gradación de tres rangos**. Cada porcentaje es relativo a la misma
+ejecución; los tiempos absolutos cambian mucho de una ejecución a otra.
+
+**Con la gradación neutra no hay coste:** la etapa no existe (bypass) y el resultado es
+idéntico bit a bit al de Alpha 5.1 (`GradingEngineTest`); las 46 referencias anteriores no
+cambian.
+
+### Fiable: API 28 (tres ejecuciones, poca dispersión)
+
+Runs 48931404683, 48932314051 y 48932366022.
+
+| Caso | HSL 8 colores (Alpha 5.1) → + gradación | Receta base → + gradación |
+| --- | --- | --- |
+| Borrador 720 px | +25 %, +44 %, +30 % (≈7–10 ms más) | +60 %, +70 %, +45 % |
+| Previsualización 1280 px | +34 %, +41 %, +27 % (≈24–29 ms más) | +47 %, +65 %, +43 % |
+| 12 MP | +32 %, +38 %, +28 % (≈0,22–0,29 s más) | +51 %, +60 %, +46 % |
+| Exportación 48 MP | +27 %, +37 %, +24 % (≈1,0–1,1 s más) | — |
+| Pico de memoria 48 MP | 336,2–336,3 MB → 336,1–336,2 MB (sin cambio) | — |
+
+### Alta variabilidad: API 34
+
+En las mismas ejecuciones, API 34 dio, por ejemplo, 12 MP entre −37 % y +91 % y exportación
+48 MP entre +26 % y +63 %, con tiempos de la receta base que varían el doble entre
+ejecuciones. No sirve para comparar; el pico de memoria (320,7 MB) sí es estable y no cambia.
+
+### Estimaciones
+
+- El borrador de 720 px dura 10–45 ms: 1–2 ms de ruido mueven el porcentaje varios puntos.
+- En un teléfono los tiempos absolutos serán otros; la proporción debería parecerse. Queda
+  pendiente medir en el teléfono y en la tablet (`RIESGOS.md`).
+
+### Conclusiones
+
+- La gradación activa cuesta algo menos que la mezcla HSL de ocho colores (que añadía
+  ≈+55–65 % sobre la receta base): por píxel es una consulta interpolada en la tabla, unas
+  sumas y la comprobación de gama.
+- Sin asignaciones por píxel ni copias de la imagen; la tabla ocupa ≈12 KB por receta.
+- Durante los gestos se sigue usando la previsualización reducida (720 px), como en Alpha 5.1.
