@@ -355,8 +355,9 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                             }
                             1 -> {
                                 val hslLabel = stringResource(R.string.color_mode_hsl) + if (recipe.hsl.isIdentity) "" else " •"
+                                val gradingLabel = stringResource(R.string.color_mode_grading) + if (recipe.grading.isDefault) "" else " •"
                                 SegmentedSelector(
-                                    options = listOf(stringResource(R.string.color_mode_global), hslLabel),
+                                    options = listOf(stringResource(R.string.color_mode_global), hslLabel, gradingLabel),
                                     selected = colorMode.ordinal,
                                     onSelect = { colorMode = ColorMode.values()[it] },
                                     modifier = Modifier.padding(bottom = 4.dp)
@@ -374,6 +375,13 @@ fun Editor(uri: Uri, onClose: () -> Unit, onWallpaper: (Recipe) -> Unit, initial
                                         // Teléfono: controles compactos. Tablet: distribución de Alpha 5.
                                         compact = !wide,
                                         edgeBleed = 16.dp
+                                    )
+                                    ColorMode.GRADING -> GradingPanel(
+                                        grading = recipe.grading,
+                                        onAdjust = { adjust(recipe.copy(grading = it)); comparing = false },
+                                        onFinished = { finishAdjustment() },
+                                        onCommit = { commitRecipe(recipe.copy(grading = it)); comparing = false },
+                                        wide = wide
                                     )
                                 }
                             }

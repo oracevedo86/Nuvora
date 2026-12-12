@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material3.ExperimentalMaterial3Api
 import kotlin.math.roundToInt
@@ -95,6 +96,9 @@ fun SliderRow(
     range: ClosedFloatingPointRange<Float>,
     onFinished: (() -> Unit)? = null,
     helpId: String? = null,
+    neutral: Float? = null,
+    format: ((Float) -> String)? = null,
+    trackBrush: Brush? = null,
     onChange: (Float) -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -107,9 +111,9 @@ fun SliderRow(
                 Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                 if (helpId != null) HelpButton(helpId)
             }
-            SliderValue(value, range, onFinished, onChange)
+            SliderValue(value, range, onFinished, onChange, neutral = neutral, format = format)
         }
-        EditorSlider(value, range, onFinished, onChange, Modifier.fillMaxWidth())
+        EditorSlider(value, range, onFinished, onChange, Modifier.fillMaxWidth(), trackBrush = trackBrush)
     }
 }
 
@@ -120,12 +124,14 @@ fun SliderValue(
     range: ClosedFloatingPointRange<Float>,
     onFinished: (() -> Unit)?,
     onChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    neutral: Float? = null,
+    format: ((Float) -> String)? = null
 ) {
-    val neutralValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
+    val neutralValue = neutral ?: if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.endInclusive
     val latestChange by rememberUpdatedState(onChange)
     val latestFinished by rememberUpdatedState(onFinished)
-    val displayValue = if (range.start % 1f == 0f && range.endInclusive % 1f == 0f) {
+    val displayValue = if (format != null) format(value) else if (range.start % 1f == 0f && range.endInclusive % 1f == 0f) {
         value.roundToInt().toString()
     } else {
         String.format(java.util.Locale.getDefault(), "%.2f", value)
@@ -147,7 +153,8 @@ fun EditorSlider(
     range: ClosedFloatingPointRange<Float>,
     onFinished: (() -> Unit)?,
     onChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trackBrush: Brush? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var lastValue by remember(value) { mutableStateOf(value) }
@@ -174,6 +181,11 @@ fun EditorSlider(
                 val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
                 val neutral = if (range.start < 0f && range.endInclusive > 0f) (-range.start / (range.endInclusive - range.start)) else 0f
                 val y = size.height / 2f
+                if (trackBrush != null) {
+                    // Pista de color (p. ej. el tono): sin tramo activo, el pulgar indica el valor.
+                    drawLine(trackBrush, Offset(0f, y), Offset(size.width, y), 6.dp.toPx(), StrokeCap.Round)
+                    return@Canvas
+                }
                 drawLine(trackColor, Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), StrokeCap.Round)
                 drawLine(accent, Offset(size.width * neutral, y), Offset(size.width * fraction, y), 3.dp.toPx(), StrokeCap.Round)
                 if (neutral > 0f) drawCircle(accent.copy(alpha = 0.65f), 2.dp.toPx(), Offset(size.width * neutral, y))

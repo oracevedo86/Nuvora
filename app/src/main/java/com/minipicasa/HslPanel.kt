@@ -6,6 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -46,28 +51,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Modo de la pestaña Color. */
-enum class ColorMode { GLOBAL, HSL }
+enum class ColorMode { GLOBAL, HSL, GRADING }
 
 /**
  * Selector segmentado (interfaz provisional, mismo estilo que el selector de canales de
- * Curvas): una opción por segmento.
+ * Curvas): una opción por segmento. Alpha 6: cada segmento tiene un área táctil de 48 dp de
+ * alto; el aspecto (banda de 42 dp con la opción elegida resaltada) no cambia.
  */
 @Composable
 fun SegmentedSelector(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val band = colors.surfaceVariant
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant).selectableGroup().padding(3.dp),
+        modifier.fillMaxWidth().height(48.dp)
+            .drawBehind {
+                val inset = 3.dp.toPx()
+                drawRoundRect(band, topLeft = Offset(0f, inset), size = Size(size.width, size.height - 2 * inset), cornerRadius = CornerRadius(12.dp.toPx()))
+            }
+            .selectableGroup().padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { i, label ->
             val isSelected = i == selected
             Box(
-                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (isSelected) colors.primary.copy(alpha = 0.18f) else Color.Transparent)
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(i) },
+                Modifier.weight(1f).fillMaxHeight().selectable(selected = isSelected, role = Role.RadioButton) { onSelect(i) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (isSelected) colors.primary else colors.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(
+                    Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) colors.primary.copy(alpha = 0.18f) else Color.Transparent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (isSelected) colors.primary else colors.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
