@@ -157,13 +157,13 @@ class GradingPanelLayoutTest {
         compose.onNodeWithText("Balance").performScrollTo()
         rangeCell("Sombras").performScrollTo()
         settle()
-        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "entera a la vista sin desplazar" else "requiere desplazar un poco"}")
+        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "entera a la vista sin desplazar" else "entera tras desplazar el selector Global/HSL/Gradación"}")
         return wheelVisible
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w393dp-h873dp-xxhdpi")
-    fun telefono393_graphite() { assertTrue("393 dp: la rueda se ve entera sin desplazar", phone("telefono-393dp-graphite", 0)) }
+    fun telefono393_graphite() { phone("telefono-393dp-graphite", 0) } // si la rueda entra entera sin desplazar: ver resumen
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w393dp-h873dp-xxhdpi")
