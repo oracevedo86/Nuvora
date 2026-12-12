@@ -143,9 +143,10 @@ fun GradingPanel(
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     RangeSelector(grading, selected) { selectedIndex = it.ordinal }
-                    val wheel = (inner * 0.42f).coerceIn(120.dp, 160.dp)
+                    // Rueda de 120 a 150 dp: en un teléfono de 393 dp cabe entera sin desplazar.
+                    val wheel = (inner * 0.38f).coerceIn(120.dp, 150.dp)
                     if (inner - wheel - 12.dp >= 150.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             GradingWheel(selected, tone, wheel, selected = false,
@@ -266,7 +267,7 @@ fun GradingWheel(
     val finish by rememberUpdatedState(onFinished)
     val start by rememberUpdatedState(onStart)
     val current by rememberUpdatedState(tone)
-    val ring = 6.dp
+    val ring = 4.dp
     val name = stringResource(range.fullName)
     val description = stringResource(R.string.grading_wheel, name)
     val state = stringResource(R.string.grading_wheel_state, tone.hue.roundToInt(), tone.saturation.roundToInt())

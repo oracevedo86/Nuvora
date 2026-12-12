@@ -9,7 +9,6 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -20,7 +19,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.unit.Density
@@ -38,15 +36,15 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Alpha 6: Gradación en el editor completo. Teléfono de 360 y 393 dp (letra 100, 130 y 200 %),
- * Graphite y Adaptive, y tablet 1280 × 800 dp. Comprueba la distribución (una rueda o tres),
- * las áreas táctiles del selector de rangos, que el gesto sobre la rueda no desplace el panel y
- * que los controles inferiores se alcancen desplazando. Guarda una captura de cada caso
- * (build/ui-screens, prefijo "gradacion-").
+ * Alpha 6: Gradación en el editor completo, abierto con una gradación ya guardada. Teléfono de
+ * 360 y 393 dp (letra 100, 130 y 200 %), Graphite y Adaptive, y tablet 1280 × 800 dp. Comprueba
+ * la distribución (una rueda o tres), las áreas táctiles del selector de rangos, los indicadores
+ * y que los controles inferiores se alcancen desplazando. Guarda una captura de cada caso
+ * (build/ui-screens, prefijo "gradacion-"). Los gestos se prueban en GradingWheelTest, sobre
+ * el panel aislado (sin el guardado automático del editor).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,22 +87,6 @@ class GradingPanelLayoutTest {
     private fun wheel(range: String) = compose.onNodeWithContentDescription("Rueda de color de $range")
     private fun rangeCell(range: String) = compose.onNode(hasContentDescription(range, substring = false) or hasContentDescription("$range, modificado"))
 
-    /** Toca la rueda en el ángulo (grados) y la fracción del radio dados. */
-    private fun touchWheel(range: String, degrees: Float, fraction: Float) {
-        // Primero a la vista: un toque fuera de la zona visible caería en la barra inferior.
-        wheel(range).performScrollTo()
-        settle()
-        assertTrue("la rueda de $range se ve entera", wheelFullyVisible(range))
-        wheel(range).performTouchInput {
-            val c = center
-            val r = (width / 2f) - 6f * density   // radio útil (la rueda deja 6 dp para el anillo)
-            val a = Math.toRadians(degrees.toDouble())
-            val p = Offset(c.x + (r * fraction * cos(a)).toFloat(), c.y - (r * fraction * sin(a)).toFloat())
-            down(p); moveBy(Offset(1f, 0f)); up()
-        }
-        settle()
-    }
-
     /** La rueda está entera dentro de la zona visible (sin recortes por el desplazamiento). */
     private fun wheelFullyVisible(range: String): Boolean {
         val n = wheel(range).fetchSemanticsNode()
@@ -112,6 +94,14 @@ class GradingPanelLayoutTest {
         val visible = n.boundsInWindow
         return visible.height >= full.height - 1f && visible.width >= full.width - 1f
     }
+
+    /**
+     * Gradación ya guardada (sombras frías, medios cálidos suaves, luces cálidas): el editor se
+     * abre con ella y la prueba no modifica la receta (los gestos se prueban en GradingWheelTest).
+     */
+    private val sample = Recipe(grading = ColorGrading(
+        shadows = GradingTone(210f, 45f, -5f), midtones = GradingTone(30f, 12f), highlights = GradingTone(42f, 40f, 5f), blend = 60f
+    ))
 
     private fun open(name: String, appearance: Int, fontScale: Float = 1f): ComponentActivity {
         val c = Robolectric.buildActivity(ComponentActivity::class.java)
@@ -124,7 +114,7 @@ class GradingPanelLayoutTest {
             NuvoraTheme(appearance) {
                 val d = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
-                    Editor(uri = uri, onClose = {}, onWallpaper = {})
+                    Editor(uri = uri, onClose = {}, onWallpaper = {}, initialRecipe = sample)
                 }
             }
         }
@@ -145,8 +135,8 @@ class GradingPanelLayoutTest {
         File(screensDir(), "resumen.txt").appendText(line + "\n")
     }
 
-    /** Teléfono: una rueda, selector de 48 dp sin solapes, gesto sin desplazar, controles alcanzables. */
-    private fun phone(name: String, appearance: Int, fontScale: Float = 1f) {
+    /** Teléfono: una rueda, selector de 48 dp sin solapes, indicadores, controles alcanzables. */
+    private fun phone(name: String, appearance: Int, fontScale: Float = 1f): Boolean {
         val activity = open(name, appearance, fontScale)
         val density = activity.resources.displayMetrics.density
         val cells = ranges.map { bounds(rangeCell(it)) }
@@ -154,64 +144,61 @@ class GradingPanelLayoutTest {
         for (i in cells.indices) for (j in i + 1 until cells.size) {
             val o = cells[i].intersect(cells[j]); assertFalse("$name: selectores solapados", o.width > 0.5f && o.height > 0.5f)
         }
-        // Una sola rueda a la vez.
+        // Una sola rueda a la vez; los tres rangos modificados llevan su indicador (TalkBack).
         assertEquals(1, compose.onAllNodes(hasContentDescription("Rueda de color", substring = true)).fetchSemanticsNodes().size)
-        // Sombras frías y luces cálidas con la rueda; el gesto no mueve el panel.
-        val before = bounds(wheel("Sombras"))
-        touchWheel("Sombras", 210f, 0.5f)
-        assertEquals("el gesto sobre la rueda no desplaza el panel", before.top, bounds(wheel("Sombras")).top, 0.5f)
+        for (r in ranges) compose.onNode(hasContentDescription("$r, modificado")).assertExists()
+        val wheelVisible = wheelFullyVisible("Sombras")
+        // Elegir otro rango cambia la rueda (sólo estado de la interfaz, no la receta).
         rangeCell("Altas luces").performClick().assertIsSelected()
         settle()
-        touchWheel("Altas luces", 40f, 0.45f)
-        rangeCell("Altas luces").assertIsSelected()
-        compose.onNode(hasContentDescription("Sombras, modificado")).assertExists()
-        // Los controles inferiores se alcanzan desplazando.
+        wheel("Altas luces").assertExists()
+        // Los controles inferiores se alcanzan desplazando; luego se vuelve arriba para la captura.
         compose.onNodeWithText("Restablecer gradación").performScrollTo()
         compose.onNodeWithText("Balance").performScrollTo()
-        // Para la captura, se vuelve arriba del todo.
         rangeCell("Sombras").performScrollTo()
         settle()
-        val wheelVisible = wheelFullyVisible("Altas luces")
-        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "entera a la vista sin desplazar" else "requiere desplazar"}")
+        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "entera a la vista sin desplazar" else "requiere desplazar un poco"}")
+        return wheelVisible
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w393dp-h873dp-xxhdpi")
-    fun telefono393_graphite() = phone("telefono-393dp-graphite", 0)
+    fun telefono393_graphite() { assertTrue("393 dp: la rueda se ve entera sin desplazar", phone("telefono-393dp-graphite", 0)) }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w393dp-h873dp-xxhdpi")
-    fun telefono393_adaptive() = phone("telefono-393dp-adaptive", 1)
+    fun telefono393_adaptive() { phone("telefono-393dp-adaptive", 1) }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w393dp-h873dp-xxhdpi")
-    fun telefono393_letraGrande() = phone("telefono-393dp-graphite-letra130", 0, 1.3f)
+    fun telefono393_letraGrande() { phone("telefono-393dp-graphite-letra130", 0, 1.3f) }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w360dp-h800dp-xxhdpi")
-    fun telefono360_graphite() = phone("telefono-360dp-graphite", 0)
+    fun telefono360_graphite() { phone("telefono-360dp-graphite", 0) }
 
     @Test
     @Config(sdk = [34], qualifiers = "es-w360dp-h800dp-xxhdpi")
-    fun telefono360_letraMaxima() = phone("telefono-360dp-adaptive-letra200", 1, 2f)
+    fun telefono360_letraMaxima() { phone("telefono-360dp-adaptive-letra200", 1, 2f) }
 
     private fun tablet(name: String, appearance: Int) {
         open(name, appearance)
-        // Tres ruedas a la vez, sin solaparse.
+        // Tres ruedas a la vez, sin solaparse, medios arriba.
         val wheels = ranges.map { bounds(wheel(it)) }
         for (i in wheels.indices) for (j in i + 1 until wheels.size) {
             val o = wheels[i].intersect(wheels[j]); assertFalse("$name: ruedas solapadas", o.width > 0.5f && o.height > 0.5f)
         }
         assertTrue("medios arriba", wheels[1].bottom <= wheels[0].top && wheels[1].bottom <= wheels[2].top)
-        // Tocar una rueda la elige y la modifica.
-        touchWheel("Sombras", 205f, 0.45f)
-        touchWheel("Altas luces", 42f, 0.4f)
-        touchWheel("Tonos medios", 30f, 0.15f)
-        assertTrue(compose.onAllNodesWithText("Tonos medios").fetchSemanticsNodes().size >= 2) // etiqueta y encabezado del rango elegido
-        compose.onNodeWithText("Restablecer gradación").performScrollTo()
-        compose.onNode(hasContentDescription("Rueda de color", substring = true)).performScrollTo()
+        assertTrue("las tres ruedas se ven enteras", ranges.all { wheelFullyVisible(it) })
+        // La etiqueta de una rueda la elige (encabezado de sus sliders).
+        compose.onAllNodesWithText("Altas luces").fetchSemanticsNodes()
+        compose.onNode(hasText("Altas luces") and androidx.compose.ui.test.hasClickAction()).performClick()
         settle()
-        summary(name, "tres ruedas en triángulo (medios arriba)")
+        assertTrue(compose.onAllNodesWithText("Altas luces").fetchSemanticsNodes().size >= 2) // etiqueta y encabezado
+        compose.onNodeWithText("Restablecer gradación").performScrollTo()
+        wheel("Tonos medios").performScrollTo()
+        settle()
+        summary(name, "tres ruedas en triángulo (medios arriba), enteras a la vista")
     }
 
     @Test

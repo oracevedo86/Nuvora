@@ -14,6 +14,10 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,7 +30,7 @@ import org.robolectric.annotation.Config
 
 /** Rueda cromática: gestos (tono por ángulo, saturación por distancia, un final por gesto) y TalkBack. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "es")
+@Config(sdk = [34], qualifiers = "es-w800dp-h1280dp-mdpi")
 class GradingWheelTest {
 
     @get:Rule
@@ -58,9 +62,9 @@ class GradingWheelTest {
 
     private val node get() = compose.onNodeWithContentDescription("Rueda de color de Sombras")
 
-    /** Punto de la rueda en grados y fracción del radio (la rueda deja 6 dp de anillo). */
+    /** Punto de la rueda en grados y fracción del radio (la rueda deja 4 dp de anillo). */
     private fun point(width: Float, density: Float, degrees: Double, fraction: Float): Offset {
-        val r = width / 2f - 6f * density
+        val r = width / 2f - 4f * density
         val a = Math.toRadians(degrees)
         return Offset(width / 2f + (r * fraction * Math.cos(a)).toFloat(), width / 2f - (r * fraction * Math.sin(a)).toFloat())
     }
@@ -89,6 +93,61 @@ class GradingWheelTest {
         assertEquals(true, changes > 10)
         assertEquals(0f, tone.hue, 1f)           // 200 + 160 = 360 ≡ 0
         assertEquals(100f, tone.saturation, 0f)  // fuera del círculo: saturación máxima
+    }
+
+    /** El panel completo dentro de una columna desplazable, como en el editor (sin el editor). */
+    private var grading by mutableStateOf(ColorGrading.Default)
+    private val scroll = androidx.compose.foundation.ScrollState(0)
+
+    private fun showPanel(wide: Boolean) {
+        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        controller = c
+        c.get().setContent {
+            NuvoraTheme(0) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.width(if (wide) 420.dp else 393.dp).height(if (wide) 760.dp else 320.dp)
+                        .verticalScroll(scroll).padding(16.dp)
+                ) {
+                    GradingPanel(grading, onAdjust = { grading = it; changes++ }, onFinished = { finishes++ }, onCommit = { grading = it }, wide = wide)
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun panel_elGestoEnLaRuedaNoDesplazaYEsUnPaso() {
+        showPanel(wide = false)
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { scroll.scrollTo(40) } }
+        val before = scroll.value
+        assertEquals(true, before > 0)
+        // Arrastre vertical largo sobre la rueda: cambia el tinte de las sombras, no el desplazamiento.
+        node.performTouchInput {
+            val w = width.toFloat()
+            down(point(w, density, 270.0, 0.1f))
+            for (i in 1..12) moveTo(point(w, density, 270.0, 0.1f).copy(y = point(w, density, 270.0, 0.1f).y - i * 12f * density))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(before, scroll.value)
+        assertEquals(1, finishes)
+        assertEquals(true, grading.shadows.saturation > 50f)
+        assertEquals(GradingTone.Neutral, grading.highlights)
+    }
+
+    @Test
+    fun panel_tabletTresRuedasYTocarEligeElRango() {
+        showPanel(wide = true)
+        for (r in listOf("Sombras", "Tonos medios", "Altas luces")) compose.onNodeWithContentDescription("Rueda de color de $r").assertExists()
+        compose.onNodeWithContentDescription("Rueda de color de Altas luces").performTouchInput {
+            val p = point(width.toFloat(), density, 45.0, 0.4f); down(p); up()
+        }
+        compose.waitForIdle()
+        assertEquals(45f, grading.highlights.hue, 1f)
+        assertEquals(40f, grading.highlights.saturation, 1f)
+        assertEquals(GradingTone.Neutral, grading.shadows)
+        // El rango tocado queda elegido: su nombre aparece también como encabezado de los sliders.
+        assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("Altas luces")).fetchSemanticsNodes().size)
     }
 
     @Test
