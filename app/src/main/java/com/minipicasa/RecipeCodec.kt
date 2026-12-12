@@ -18,6 +18,7 @@ import java.math.BigDecimal
  *  "geometry":{"turns":1,"flipH":true,"crop":[0.1,0.2,0.9,0.8]},
  *  "curves":{"master":[[0,0],[0.25,0.2],[0.75,0.82],[1,1]],"r":[[0,0.05],[1,1]]},
  *  "hsl":{"orange":{"h":-10,"s":25},"blue":{"l":-30}},
+ *  "grading":{"shadows":{"h":205,"s":38,"l":-6},"highlights":{"h":42,"s":30},"blend":60,"balance":-10},
  *  "meta":{...}}
  * ```
  *
@@ -136,7 +137,27 @@ object RecipeCodec {
             }
         }
 
-        val (clean, changed) = recipe.copy(curves = curves, hsl = hsl).sanitized()
+        var grading = ColorGrading.Default
+        root.optJSONObject("grading")?.let { section ->
+            fun gradingNumber(obj: JSONObject, key: String, fallback: Float): Float {
+                if (!obj.has(key)) return fallback
+                val value = (obj.opt(key) as? Number)?.toFloat()
+                if (value == null || value.isNaN() || value.isInfinite()) { invalid = true; return fallback }
+                return value
+            }
+            for (range in GradingRange.values()) {
+                if (!section.has(range.id)) continue
+                val entry = section.optJSONObject(range.id)
+                if (entry == null) { invalid = true; continue }
+                grading = grading.with(range, GradingTone(gradingNumber(entry, "h", 0f), gradingNumber(entry, "s", 0f), gradingNumber(entry, "l", 0f)))
+            }
+            grading = grading.copy(
+                blend = gradingNumber(section, "blend", ColorGrading.DEFAULT_BLEND),
+                balance = gradingNumber(section, "balance", ColorGrading.DEFAULT_BALANCE)
+            )
+        }
+
+        val (clean, changed) = recipe.copy(curves = curves, hsl = hsl, grading = grading).sanitized()
         return Decoded(clean, version, invalid || changed)
     }
 
@@ -195,6 +216,20 @@ object RecipeCodec {
                     put(color.id, entry)
                 }
             }
+        }
+        section(root, "grading") {
+            for (range in GradingRange.values()) {
+                val tone = recipe.grading[range]
+                if (tone == GradingTone.Neutral) remove(range.id) else {
+                    val entry = optJSONObject(range.id) ?: JSONObject()
+                    entry.number("h", tone.hue, 0f)
+                    entry.number("s", tone.saturation, 0f)
+                    entry.number("l", tone.luminance, 0f)
+                    put(range.id, entry)
+                }
+            }
+            number("blend", recipe.grading.blend, ColorGrading.DEFAULT_BLEND)
+            number("balance", recipe.grading.balance, ColorGrading.DEFAULT_BALANCE)
         }
         return root
     }

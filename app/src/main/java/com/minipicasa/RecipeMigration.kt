@@ -77,7 +77,8 @@ fun Recipe.sanitized(): Pair<Recipe, Boolean> {
         cropL = l, cropT = t, cropR = r, cropB = b,
         flipHorizontal = flipHorizontal,
         curves = curves.sanitizedCurves().also { if (it != curves) changed = true },
-        hsl = hsl.sanitizedHsl().also { if (it != hsl) changed = true }
+        hsl = hsl.sanitizedHsl().also { if (it != hsl) changed = true },
+        grading = grading.sanitizedGrading().also { if (it != grading) changed = true }
     )
     return result to changed
 }

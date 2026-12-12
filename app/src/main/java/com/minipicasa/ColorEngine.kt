@@ -38,6 +38,8 @@ fun applyColor(
         // Mezcla HSL (Alpha 5): tabla por tono; null si es neutra (sin coste).
         val hsl = recipe.hsl.table()
         val hslOut = FloatArray(3)
+        // Gradación de color (Alpha 6): tabla por luminancia; null si es neutra (sin coste).
+        val grading = recipe.grading.table()
 
         for (y in 0 until height) {
             cancellationCheck?.invoke()
@@ -83,6 +85,12 @@ fun applyColor(
                         val gray = 0.299f * nr + 0.587f * ng + 0.114f * nb
                         nr = gray; ng = gray; nb = gray
                     }
+                }
+                // Gradación: después de los efectos (tiñe también el B/N y se suma al sepia) y
+                // antes de la viñeta, que sólo oscurece y conserva el tono.
+                if (grading != null) {
+                    grading.apply(nr, ng, nb, hslOut)
+                    nr = hslOut[0]; ng = hslOut[1]; nb = hslOut[2]
                 }
                 if (v > 0f) {
                     val dx = x - cx
