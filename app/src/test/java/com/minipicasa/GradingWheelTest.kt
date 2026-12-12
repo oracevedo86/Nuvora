@@ -28,10 +28,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
-/** Rueda cromática: gestos (tono por ángulo, saturación por distancia, un final por gesto) y TalkBack. */
+/**
+ * Rueda cromática y panel: gestos (tono por ángulo, saturación por distancia, un final por
+ * gesto, sin desplazar el panel), tablet con tres ruedas y TalkBack. Todo en una sola
+ * composición: en Robolectric, una composición nueva montada después de otra con gestos a
+ * veces no llega a quedar inactiva.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "es-w800dp-h1280dp-mdpi")
-@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class GradingWheelTest {
 
     @get:Rule
@@ -44,18 +48,35 @@ class GradingWheelTest {
 
     @After
     fun close() {
+        // Vacía la composición y deja que termine lo pendiente antes de destruir la actividad.
+        controller?.get()?.let { a -> compose.runOnIdle { a.setContent {} } }
+        compose.waitForIdle()
         controller?.get()?.findViewById<android.view.ViewGroup>(android.R.id.content)?.removeAllViews()
         controller?.pause()?.stop()?.destroy()
     }
 
+    /** Qué se muestra: 0 = rueda sola, 1 = panel de teléfono, 2 = panel de tablet. */
+    private var mode by mutableStateOf(0)
+    private var grading by mutableStateOf(ColorGrading.Default)
+    private val scroll = androidx.compose.foundation.ScrollState(0)
+
+    /** Una sola actividad y una sola composición para todos los escenarios. */
     private fun show() {
         val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         controller = c
         c.get().setContent {
             NuvoraTheme(0) {
-                GradingWheel(GradingRange.SHADOWS, tone, 160.dp, selected = false,
-                    onChange = { h, s -> tone = tone.copy(hue = h, saturation = s); changes++ },
-                    onFinished = { finishes++ })
+                when (mode) {
+                    0 -> GradingWheel(GradingRange.SHADOWS, tone, 160.dp, selected = false,
+                        onChange = { h, s -> tone = tone.copy(hue = h, saturation = s); changes++ },
+                        onFinished = { finishes++ })
+                    else -> androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.width(if (mode == 2) 420.dp else 393.dp).height(if (mode == 2) 760.dp else 320.dp)
+                            .verticalScroll(scroll).padding(16.dp)
+                    ) {
+                        GradingPanel(grading, onAdjust = { grading = it; changes++ }, onFinished = { finishes++ }, onCommit = { grading = it }, wide = mode == 2)
+                    }
+                }
             }
         }
         compose.waitForIdle()
@@ -70,42 +91,17 @@ class GradingWheelTest {
         return Offset(width / 2f + (r * fraction * Math.cos(a)).toFloat(), width / 2f - (r * fraction * Math.sin(a)).toFloat())
     }
 
-    /** El panel completo dentro de una columna desplazable, como en el editor (sin el editor). */
-    private var grading by mutableStateOf(ColorGrading.Default)
-    private var wide by mutableStateOf(false)
-    private val scroll = androidx.compose.foundation.ScrollState(0)
-
-    private fun showPanel() {
-        val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        controller = c
-        c.get().setContent {
-            NuvoraTheme(0) {
-                androidx.compose.foundation.layout.Column(
-                    androidx.compose.ui.Modifier.width(if (wide) 420.dp else 393.dp).height(if (wide) 760.dp else 320.dp)
-                        .verticalScroll(scroll).padding(16.dp)
-                ) {
-                    GradingPanel(grading, onAdjust = { grading = it; changes++ }, onFinished = { finishes++ }, onCommit = { grading = it }, wide = wide)
-                }
-            }
-        }
-        compose.waitForIdle()
-    }
-
-    /**
-     * Toque, arrastre y TalkBack sobre una misma rueda (una sola actividad: el orden y el estado
-     * de pruebas anteriores no influyen).
-     */
     @Test
-    fun a_rueda_toqueArrastreYTalkBack() {
+    fun ruedaYPanel_gestosYAccesibilidad() {
         show()
-        // Toque: ángulo = tono, distancia = saturación, un final.
+        // 1. Toque: ángulo = tono, distancia = saturación, un final.
         node.performTouchInput { val p = point(width.toFloat(), density, 90.0, 0.5f); down(p); up() }
         compose.waitForIdle()
         assertEquals(90f, tone.hue, 1f)
         assertEquals(50f, tone.saturation, 1f)
         assertEquals(1, finishes)
 
-        // Arrastre: muchos cambios, un solo final; fuera del círculo, saturación máxima.
+        // 2. Arrastre: muchos cambios, un solo final; fuera del círculo, saturación máxima.
         changes = 0
         node.performTouchInput {
             val w = width.toFloat()
@@ -119,7 +115,7 @@ class GradingWheelTest {
         assertEquals(0f, tone.hue, 1f)           // 200 + 160 = 360 ≡ 0
         assertEquals(100f, tone.saturation, 0f)
 
-        // TalkBack: estado legible y acciones de ±5 que dan la vuelta en 0°/360°.
+        // 3. TalkBack: estado legible y acciones de ±5 que dan la vuelta en 0°/360°.
         compose.runOnIdle { tone = GradingTone(355f, 40f) }
         compose.waitForIdle()
         val config = node.fetchSemanticsNode().config
@@ -134,17 +130,15 @@ class GradingWheelTest {
         assertEquals(40f, tone.saturation, 0f)
         assertEquals(355f, tone.hue, 0f)
         assertEquals(6, finishes)                // cada acción es un paso de deshacer
-    }
 
-    /** El panel dentro de una columna desplazable: teléfono (gesto sin desplazar) y tablet (tres ruedas). */
-    @Test
-    fun b_panel_gestoSinDesplazarYTablet() {
-        showPanel()
+        // 4. Panel de teléfono en una columna desplazable: el arrastre vertical sobre la rueda
+        //    cambia el tinte de las sombras, no el desplazamiento, y es un solo paso.
+        compose.runOnIdle { mode = 1; finishes = 0 }
+        compose.waitForIdle()
         compose.runOnIdle { kotlinx.coroutines.runBlocking { scroll.scrollTo(40) } }
         compose.waitForIdle()
         val before = scroll.value
         assertEquals(true, before > 0)
-        // Arrastre vertical largo sobre la rueda: cambia el tinte de las sombras, no el desplazamiento.
         node.performTouchInput {
             val w = width.toFloat()
             val start = point(w, density, 270.0, 0.1f)
@@ -158,8 +152,8 @@ class GradingWheelTest {
         assertEquals(true, grading.shadows.saturation > 50f)
         assertEquals(GradingTone.Neutral, grading.highlights)
 
-        // Tablet: tres ruedas; tocar una elige su rango y la modifica.
-        compose.runOnIdle { wide = true; grading = ColorGrading.Default }
+        // 5. Panel de tablet: tres ruedas; tocar una elige su rango y la modifica.
+        compose.runOnIdle { mode = 2; grading = ColorGrading.Default }
         compose.runOnIdle { kotlinx.coroutines.runBlocking { scroll.scrollTo(0) } }
         compose.waitForIdle()
         for (r in listOf("Sombras", "Tonos medios", "Altas luces")) compose.onNodeWithContentDescription("Rueda de color de $r").assertExists()
@@ -171,5 +165,8 @@ class GradingWheelTest {
         assertEquals(40f, grading.highlights.saturation, 1f)
         assertEquals(GradingTone.Neutral, grading.shadows)
         assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("Altas luces")).fetchSemanticsNodes().size)
+        // Vuelve a la rueda sola antes de cerrar.
+        compose.runOnIdle { mode = 0 }
+        compose.waitForIdle()
     }
 }
