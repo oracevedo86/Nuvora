@@ -39,6 +39,13 @@ que ya no aparecen (pueden estar en almacenamiento externo o sin permiso tempora
   canales no neutros. Ver `CURVAS_Y_AYUDA.md`.
 - `hsl` (Alpha 5): `{"orange":{"h":-10,"s":25},"blue":{"l":-30}}`, valores de −100 a 100,
   sólo los colores y componentes distintos de 0. Ver `HSL.md`.
+- `grading` (Alpha 6): `{"shadows":{"h":205,"s":38,"l":-6},"highlights":{"h":42,"s":30},"blend":60,"balance":-10}`.
+  Por rango (`shadows`, `midtones`, `highlights`): tono `h` 0..360, saturación `s` 0..100,
+  luminosidad `l` −100..100; `blend` 0..100 (por defecto 50) y `balance` −100..100 (por
+  defecto 0). Sólo se escribe lo distinto del valor por defecto; un tono sin saturación se
+  guarda (el usuario lo eligió) aunque no cambie la imagen. Al leer, el tono se envuelve a
+  0..360 y el resto se recorta a su rango. Las recetas sin `grading` cargan neutras y la
+  versión sigue siendo 2. Ver `GRADACION.md`.
 
 Nota: en el código actual las recetas no tienen nombre ni favorito. El formato está preparado
 para conservarlos cuando existan.

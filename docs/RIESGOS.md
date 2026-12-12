@@ -1,6 +1,6 @@
-# Riesgos pendientes de Alpha 4 y Alpha 5
+# Riesgos pendientes de Alpha 4 a Alpha 6
 
-Actualizado en Alpha 5.1 (refinamiento de HSL). Cada riesgo indica cómo se cerraría.
+Actualizado en Alpha 6 (gradación de color). Cada riesgo indica cómo se cerraría.
 
 ## Antes de publicar Alpha 4 (bloqueantes)
 
@@ -42,3 +42,17 @@ Actualizado en Alpha 5.1 (refinamiento de HSL). Cada riesgo indica cómo se cerr
 | Blanco y negro | HSL va antes del efecto: la luminosidad (y también el tono y la saturación) por color cambian el gris resultante. Es intencionado (mezcla de canales). | Ninguno; documentado en la ayuda. |
 | Volver a una versión anterior | Alpha 4 conserva la sección `hsl` de una receta al guardarla, pero no la aplica: la foto se vería sin los ajustes HSL. | Ninguno, salvo que se distribuyan ambas versiones a la vez. |
 | Textos de ayuda de HSL | Primera versión. | Revisión en la etapa de diseño. |
+
+## Alpha 6: gradación de color
+
+| Riesgo | Situación | Siguiente paso |
+| --- | --- | --- |
+| Interfaz de gradación sin probar en dispositivos | Probada sólo en Robolectric (capturas a 360 y 393 dp, letra 130 y 200 %, Graphite y Adaptive, tablet 1280 × 800 dp) y con gestos simulados. No se probó en el teléfono ni en la Redmi Pad SE. | Prueba manual en ambos, también en horizontal y con TalkBack. |
+| Espacio vertical en teléfonos | En 393 dp la rueda entera se ve tras desplazar unos 50 dp (el selector Global / Mezcla HSL / Gradación ocupa ese espacio); en 360 dp y con letra grande hay que desplazar más. Luminosidad, Mezcla y Balance siempre requieren desplazar. La foto no se redujo. | Revisar en el teléfono; si molesta, dar más alto al panel mientras está abierta la Gradación. |
+| Precisión de la rueda | Rueda de 120–150 dp en teléfonos (≈0,7 dp por unidad de saturación) y 150–168 dp en tablet. El toque fija el valor bajo el dedo (no hay modo fino). | Los sliders dan el ajuste exacto; si hace falta, añadir arrastre relativo o doble toque para volver al centro. |
+| Coste con la gradación activa | En API 28, la etapa de color tarda un 25–35 % más que la receta de Alpha 5.1 con HSL de ocho colores (≈+50 % sobre una receta sin HSL) y la exportación de 48 MP, ≈+27 %; memoria sin cambio. Con la gradación neutra no hay coste. Ver `GRADACION.md`. | Medir en el teléfono; si el render al soltar se nota lento, procesar filas en paralelo (también beneficiaría a HSL). |
+| Intensidad máxima | Saturación 100 desplaza 60 niveles de crominancia: intencionadamente fuerte. | Calibrar con fotos reales si resulta excesiva o escasa. |
+| Pruebas de interfaz con gestos en Robolectric | Una composición montada después de otra que recibió gestos a veces no llega a quedar inactiva (sólo en Robolectric). Las pruebas del editor completo se abren con una gradación guardada y los gestos se prueban sobre el panel aislado en una sola composición. | Ninguno mientras las pruebas sigan estables; investigar si reaparece. |
+| Selector Global / Mezcla HSL / Gradación | Ahora tiene 48 dp de área táctil (antes 42 dp) con el mismo aspecto; el panel de HSL baja 6 dp. Las pruebas de HSL siguen viendo los tres sliders a la vez en 393 dp. | Ninguno. |
+| Volver a una versión anterior | Alpha 5.1 conserva la sección `grading` al guardar, pero no la aplica. | Ninguno, salvo que se distribuyan ambas versiones a la vez. |
+| Textos de ayuda de gradación | Primera versión (nueve temas, español e inglés). | Revisión en la etapa de diseño. |

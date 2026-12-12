@@ -1,4 +1,4 @@
-# Arquitectura de Nuvora 2.0 (Alpha 4 y Alpha 5)
+# Arquitectura de Nuvora 2.0 (Alpha 4 a Alpha 6)
 
 Un solo módulo Android (`app`), paquete `com.minipicasa`. Las piezas sin Android se prueban
 en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
@@ -11,6 +11,7 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | | `RecipePresets.kt` | Los 7 presets del editor | No¹ |
 | | `Curves.kt` | Curvas RGB: interpolación monótona, LUT, edición de puntos | No |
 | | `Hsl.kt` | Mezcla HSL: rangos, tabla por tono, ajuste por píxel (Alpha 5) | No |
+| | `Grading.kt` | Gradación de color: pesos por luminancia, tabla de 1024 valores, ajuste por píxel (Alpha 6) | No |
 | | `HelpRegistry.kt` | Temas de ayuda contextual | No¹ |
 | | `GeometryOps.kt` | `Orientation` (8 orientaciones), botones de giro y espejo | No |
 | | `ExportPlanner.kt` | Plan de exportación por regiones y memoria prevista | No |
@@ -31,7 +32,8 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 | Estado | `EditorSession.kt` | Receta, deshacer/rehacer, gestos, guardado | No² |
 | Interfaz | `Editor.kt`, `EditorControls.kt` | Pantalla del editor y `SliderRow` | Sí |
 | | `CurvesPanel.kt` | Editor de curvas e histograma compartido | Sí |
-| | `HslPanel.kt` | Selector Global / Mezcla HSL y panel HSL | Sí |
+| | `HslPanel.kt` | Selector Global / Mezcla HSL / Gradación y panel HSL | Sí |
+| | `GradingPanel.kt` | Panel de gradación y rueda cromática (Alpha 6) | Sí |
 | | `HelpUi.kt` | Botón, ficha e índice de ayuda | Sí |
 | | `CropScreen.kt` | Pantalla de recorte | Sí |
 | | `PhotoViewer.kt`, `PhotoDetails.kt` | Visor y consultas a MediaStore | Sí |
@@ -67,8 +69,10 @@ en la JVM; el resto con Robolectric o en emulador (ver `PRUEBAS.md`).
 
 ## Orden del motor de color
 
-`sombras → matriz (brillo, contraste, saturación) → temperatura → HSL → curvas → efecto → viñeta`.
-HSL y curvas tienen bypass: si son neutros, la etapa no existe. Ver `HSL.md`.
+`sombras → matriz (brillo, contraste, saturación) → temperatura → HSL → curvas → efecto → gradación → viñeta`.
+HSL, curvas y gradación tienen bypass: si son neutros, la etapa no existe. La gradación va
+después del efecto para poder virar fotos en blanco y negro y sumarse al sepia; la viñeta
+sigue al final porque sólo oscurece. Ver `HSL.md` y `GRADACION.md`.
 
 ## Mapas de bits
 

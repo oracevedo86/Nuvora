@@ -44,6 +44,11 @@ Trabajos del workflow `Tests`:
 | `HslEngineTest` | HSL en el motor: neutro idéntico bit a bit, grises intactos, posición (temperatura → HSL → curvas), blanco y negro, exportación y Wallpaper Studio iguales a la previsualización, 5 referencias visuales. |
 | `HslLowSaturationTest` | Alpha 5.1: protección de colores poco saturados. Blancos cálidos y grises tintados giran y se saturan como mucho la parte protegida (menos de la mitad que en Alpha 5); beige cambia menos que sin protección; pieles claras y pasteles (croma ≥ 48) igual que en Alpha 5; desaturar sin cambios; rampa de croma continua; bypass y grises intactos. Sin Android. |
 | `HslPanelLayoutTest` | Alpha 5.1: editor completo en Robolectric a 360 y 393 dp (letra 100, 130 y 200 %), Graphite y Adaptive, y tablet 1280 × 800 dp. Colores con área táctil ≥ 48 × 48 dp y sin solapes, toques en los bordes, dos filas de cuatro en 360 dp, sliders apilados con letra al 200 % y en tablet. Guarda capturas y un resumen (`build/ui-screens`, artefacto `ui-screens`; copia reducida en el registro). |
+| `GradingTest` | Alpha 6: pesos que suman 1 y continuos, Mezcla ensancha sin mover los cortes, Balance los mueve sin cambiar el ancho, bypass, saneado, tono circular (0 ≡ 360), tinte de grises en la dirección del tono, ajustes moderados sin dominantes, rangos independientes y aditivos, luminosidad por rango, rampa sin bandas, negros y blancos puros, extremos dentro de la gama con luminancia y tono conservados, pieles, determinismo. Sin Android. |
+| `GradingEngineTest` | Gradación en el motor: neutra idéntica bit a bit (presets y referencias HSL), modelo exacto por píxel, posición (tras curvas, HSL y efectos; antes de la viñeta), B/N virado con su luminancia, exportación y Wallpaper Studio iguales a la previsualización, 6 referencias visuales. |
+| `GradingRecipeTest` | Gradación en recetas v2: ida y vuelta, por defecto no se escribe, recetas anteriores neutras, claves desconocidas dentro de `grading`, volver a neutro, saneado, texto de la receta, presets y retoque automático, deshacer/rehacer (un paso por gesto), almacén con el resto de ajustes. |
+| `GradingPanelLayoutTest` | Editor completo abierto con una gradación guardada, a 360 y 393 dp (letra 100, 130 y 200 %), Graphite y Adaptive, y tablet 1280 × 800 dp: selector de rangos de 48 dp sin solapes, indicadores, una rueda en teléfono y tres en triángulo en tablet, controles alcanzables desplazando. Capturas con prefijo `gradacion-`. |
+| `GradingWheelTest` | Rueda y panel en una sola composición: toque (ángulo = tono, distancia = saturación), arrastre (un solo paso, saturación máxima fuera del círculo), TalkBack (estado y acciones ±5 con vuelta en 0°/360°), el arrastre sobre la rueda no desplaza el panel, tablet con tres ruedas. |
 | `HslRecipeTest` | HSL en recetas v2: ida y vuelta, neutro omitido, claves desconocidas, saneado, presets y retoque automático, deshacer/rehacer, almacén. |
 | `RecipeAdvancedPreservationTest` | Presets y retoque automático conservan geometría y curvas; curvas en deshacer/rehacer. |
 | `HelpRegistryTest` | Ayuda: identificadores estables, textos en español e inglés, ejemplos visuales. |
@@ -71,11 +76,25 @@ Exportan fotos sintéticas de hasta 48 MP, comprueban MediaStore o Pictures/Nuvo
 metadatos, la cancelación y miden el pico del montón nativo (Logcat: `NuvoraMemory`).
 Resultados: `docs/EXPORTACION.md`.
 
+`GradingPerformanceInstrumentedTest` (Alpha 6) compara, en la misma ejecución, la etapa de
+color de Alpha 5.1 (receta base y receta con HSL de ocho colores) con la misma receta más una
+gradación de tres rangos (720 px, 1280 px, 12 MP) y una exportación de 48 MP (Logcat:
+`NuvoraPerf`, líneas "gradación"). Resultados: `docs/GRADACION.md`.
+
 `HslPerformanceInstrumentedTest` (Alpha 5) mide el tiempo de la etapa de color con HSL neutro,
 un color y ocho (720 px, 1280 px, 12 MP) y una exportación de 48 MP con HSL activo y neutro
 (Logcat: `NuvoraPerf`). Resultados: `docs/HSL.md`.
 
 ## Cambios intencionados en pruebas existentes
+
+### Alpha 6 (gradación de color)
+
+Las 228 pruebas JVM de Alpha 5.1 se conservan; se añaden 41 (269 en total).
+
+| Prueba | Cambio | Motivo |
+| --- | --- | --- |
+| `RecipeCodecTest.conservaClavesDesconocidasYMetadatos` | La clave desconocida de ejemplo pasa de `grading` a `texture`. | `grading` es ahora una sección conocida; la prueba sigue comprobando que se conservan las claves desconocidas. |
+| `HelpRegistryTest.identificadoresEstablesYUnicos` | Se añaden los 9 temas de gradación. | Temas nuevos; los anteriores conservan su identificador. |
 
 ### Alpha 5.1 (refinamiento de HSL)
 
@@ -103,6 +122,14 @@ Están en `app/src/test/resources/golden/alpha-3.9/` y se generaron con el códi
 Las 5 de curvas (`curvas_*.png`, entrega 6) se generaron con el código de la entrega 6; al
 hacerlo, las 36 anteriores salieron idénticas byte a byte. Las 5 de HSL (`hsl_*.png`, Alpha 5)
 se generaron con el código de Alpha 5; las 41 anteriores salieron idénticas byte a byte.
+
+**Alpha 6.** Seis referencias nuevas de gradación, generadas con el código de Alpha 6
+(commit con `[update-goldens]`): `grad_sombras_frias`, `grad_luces_calidas`,
+`grad_combinada`, `grad_monocromo` (B/N virado), `grad_con_hsl_y_curvas` y `grad_retrato`
+(sobre `TestImages.portrait`, un retrato sintético). Las 46 anteriores no cambian: con la
+gradación neutra la etapa no existe. Al regenerarlas salieron idénticas byte a byte, salvo
+`hsl_cielo`, que ya difería en Alpha 5.1 (14 píxeles, 1 nivel, dentro de la tolerancia) y no
+se tocó.
 
 **Alpha 5.1.** La protección de colores poco saturados cambia, por poco, tres referencias HSL
 que contienen tonos casi neutros con giro de tono o aumento de saturación. Se regeneraron
