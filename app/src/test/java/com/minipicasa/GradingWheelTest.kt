@@ -38,7 +38,10 @@ class GradingWheelTest {
     private var finishes = 0
 
     @After
-    fun close() { controller?.pause()?.stop()?.destroy() }
+    fun close() {
+        controller?.get()?.findViewById<android.view.ViewGroup>(android.R.id.content)?.removeAllViews()
+        controller?.pause()?.stop()?.destroy()
+    }
 
     private fun show() {
         val c = Robolectric.buildActivity(ComponentActivity::class.java).setup()

@@ -62,6 +62,9 @@ class GradingPanelLayoutTest {
     @After
     fun close() {
         pending?.let { (activity, name) -> saveScreenshot(activity, name) }
+        // Quita la vista de Compose antes de destruir la actividad: así su composición se libera
+        // y no puede dejar trabajo pendiente para la prueba siguiente.
+        controller?.get()?.findViewById<android.view.ViewGroup>(android.R.id.content)?.removeAllViews()
         controller?.pause()?.stop()?.destroy()
     }
 
@@ -88,6 +91,10 @@ class GradingPanelLayoutTest {
 
     /** Toca la rueda en el ángulo (grados) y la fracción del radio dados. */
     private fun touchWheel(range: String, degrees: Float, fraction: Float) {
+        // Primero a la vista: un toque fuera de la zona visible caería en la barra inferior.
+        wheel(range).performScrollTo()
+        settle()
+        assertTrue("la rueda de $range se ve entera", wheelFullyVisible(range))
         wheel(range).performTouchInput {
             val c = center
             val r = (width / 2f) - 6f * density   // radio útil (la rueda deja 6 dp para el anillo)
@@ -96,6 +103,14 @@ class GradingPanelLayoutTest {
             down(p); moveBy(Offset(1f, 0f)); up()
         }
         settle()
+    }
+
+    /** La rueda está entera dentro de la zona visible (sin recortes por el desplazamiento). */
+    private fun wheelFullyVisible(range: String): Boolean {
+        val n = wheel(range).fetchSemanticsNode()
+        val full = Rect(n.positionInWindow, n.size.toSize())
+        val visible = n.boundsInWindow
+        return visible.height >= full.height - 1f && visible.width >= full.width - 1f
     }
 
     private fun open(name: String, appearance: Int, fontScale: Float = 1f): ComponentActivity {
@@ -153,12 +168,11 @@ class GradingPanelLayoutTest {
         // Los controles inferiores se alcanzan desplazando.
         compose.onNodeWithText("Restablecer gradación").performScrollTo()
         compose.onNodeWithText("Balance").performScrollTo()
-        // Para la captura, se vuelve arriba.
-        wheel("Altas luces").performScrollTo()
+        // Para la captura, se vuelve arriba del todo.
+        rangeCell("Sombras").performScrollTo()
         settle()
-        val bottomBar = compose.onAllNodesWithText("Recetas").fetchSemanticsNodes().maxOf { it.boundsInWindow.top }
-        val wheelVisible = bounds(wheel("Altas luces")).bottom <= bottomBar
-        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "visible sin desplazar" else "requiere desplazar"}")
+        val wheelVisible = wheelFullyVisible("Altas luces")
+        summary(name, "una rueda; selector de 48 dp; rueda ${if (wheelVisible) "entera a la vista sin desplazar" else "requiere desplazar"}")
     }
 
     @Test
